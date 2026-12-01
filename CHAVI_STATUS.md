@@ -67,3 +67,11 @@ Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRE
 - [ ] Deploy the frontend and backend to a hosting provider, configure domain/TLS/backups, and complete the public end-to-end walkthrough.
 
 The test suite and both workspace builds are run as part of the implementation. Production deployment and broad OAuth publishing/verification remain outstanding. See [`docs/INTEGRATION.md`](docs/INTEGRATION.md) for API contracts and setup steps.
+
+## Shared blueprint follow-ups
+
+These were listed as shared team responsibilities in the blueprint, so they are tracked separately from Chavi's feature checklist:
+
+- [x] Document the current application and proposal-confirmation flows in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- [ ] Agree with the team on fields, retention, and privacy rules for persistent `AgentExecution` and `ToolExecution` records before adding shared Prisma models and a migration.
+- [ ] Prepare the team's final presentation and demo script; this is a group deliverable.

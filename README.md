@@ -91,6 +91,8 @@ When `DATABASE_URL` targets an external PostgreSQL server, the development launc
 
 React/Vite/TypeScript → `/api/v1` Express routes → authentication/validation → API or agent controllers → services/repositories → Prisma → PostgreSQL.
 
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for application and proposal-confirmation diagrams, ownership boundaries, and current shared follow-ups.
+
 The project uses the team's extended MVC folder convention: `controllers/api` and `controllers/agent`. Standard **MVCC** means database concurrency control; it is not a folder architecture.
 
 ```text
