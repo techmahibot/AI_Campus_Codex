@@ -1,4 +1,4 @@
-export type User = { id: string; name: string; email: string };
+export type User = { id: string; name: string; email: string; timezone: string; onboardingCompleted: boolean };
 export type Assignment = { id: string; title: string; subject: string; description: string; dueAt: string; estimatedMinutes: number; priority: 'low' | 'medium' | 'high'; completed: boolean };
 export type Exam = { id: string; title: string; subject: string; syllabus: string; startsAt: string; preparationMinutes: number };
 export type Task = { id: string; title: string; subject: string; dueAt: string; minutes: number; completed: boolean };
@@ -8,6 +8,7 @@ export type Dashboard = { assignments: Assignment[]; exams: Exam[]; tasks: Task[
 let token = '';
 let refreshFlight: Promise<{ user: User; accessToken: string }> | null = null;
 export function clearToken() { token = ''; }
+export function currentAccessToken() { return token; }
 export async function renew() {
   if (!refreshFlight) refreshFlight = (async () => {
     const response = await fetch('/api/v1/auth/refresh', { method: 'POST', credentials: 'same-origin' });

@@ -24,3 +24,8 @@ test('explicit plan commands route safely with bounded time budgets', () => {
   assert.equal(routeIntent('What should I focus on?').intent, 'advice');
   assert.equal(routeIntent('Make a study plan for 900 hours').availableMinutes, 480);
 });
+test('scheduling, conflict, and reminder questions use deterministic specialist routes', () => {
+  assert.equal(routeIntent('When can I study this week?').intent, 'scheduling');
+  assert.equal(routeIntent('Do I have any calendar conflicts?').intent, 'conflict');
+  assert.equal(routeIntent('What deadlines are due this week?').intent, 'reminder');
+});

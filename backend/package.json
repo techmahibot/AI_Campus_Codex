@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --experimental-strip-types src/server.ts",
     "build": "tsc --noEmit",
-    "start": "node --env-file-if-exists=.env --experimental-strip-types src/server.ts",
+    "start": "prisma migrate deploy && node --env-file-if-exists=.env --experimental-strip-types src/server.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push"
@@ -16,8 +16,9 @@
     "@langchain/langgraph": "^1.7.5",
     "@prisma/client": "6.19.0",
     "bcryptjs": "2.4.3",
-    "express": "4.21.2",
+    "express": "^4.22.3",
     "jsonwebtoken": "9.0.3",
+    "socket.io": "^4.8.4",
     "zod": "3.25.76"
   },
   "devDependencies": {
@@ -28,6 +29,7 @@
     "@types/jsonwebtoken": "*",
     "@types/node": "*",
     "prisma": "6.19.0",
+    "socket.io-client": "^4.8.4",
     "typescript": "5.9.3"
   }
 }

@@ -1,6 +1,22 @@
 {
-  "name":"@campuspilot/frontend","version":"0.1.0","private":true,"type":"module",
-  "scripts":{"dev":"vite --host 127.0.0.1","build":"tsc --noEmit && vite build","preview":"vite preview --host 127.0.0.1"},
-  "dependencies":{"react":"19.2.6","react-dom":"19.2.6"},
-  "devDependencies":{"vite":"8.0.10","typescript":"5.9.3","@types/react":"*","@types/react-dom":"*"}
+  "name": "@campuspilot/frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "@types/react": "*",
+    "@types/react-dom": "*",
+    "typescript": "5.9.3",
+    "vite": "8.0.10"
+  }
 }

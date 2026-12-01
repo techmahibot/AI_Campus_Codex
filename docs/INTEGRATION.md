@@ -25,6 +25,23 @@ Browser features should use `api()` in `frontend/src/services/api.ts`, which han
 | GET, POST | `/chat` | Recent messages or `{message}` → `{reply, mode}` |
 | POST | `/plans` | `{availableMinutes: 30..480}` → proposal, tasks, notice |
 | POST | `/plans/:id/confirm` | Idempotently save the user's task breakdown |
+| POST | `/onboarding` | Save timezone and starter subjects |
+| GET, POST | `/subjects` | List/create owned subjects |
+| PATCH, DELETE | `/subjects/:id` | Edit/delete an owned subject |
+| GET, POST | `/timetable` | List weekly classes/create a class entry |
+| DELETE | `/timetable/:id` | Remove an owned weekly class |
+| GET, POST | `/attendance` | List or upsert attendance by class/date |
+| GET, POST | `/calendar/events` | List or create personal calendar events |
+| DELETE | `/calendar/events/:id` | Remove an owned calendar event |
+| POST | `/study-plans/proposals` | Propose free slots for owned study tasks |
+| POST | `/study-plans/:id/confirm` | Recheck conflicts and confirm a schedule |
+| DELETE | `/study-plans/:id` | Discard an unconfirmed proposal |
+| GET | `/analytics` | Attendance, assignments and study summaries |
+| GET | `/notifications` | List in-app reminders |
+| PATCH | `/notifications/:id/read` | Mark an owned reminder read |
+| GET | `/integrations/google/status` | Read Google Calendar connection status |
+| POST | `/integrations/google/connect` | Create a Google OAuth authorization URL |
+| POST | `/integrations/google/sync` | Upload local events in a date range after explicit action |
 
 `GET /api/health` checks database connectivity. Unknown routes return JSON 404; validation errors return 400. All dates travel as ISO 8601 with a timezone; frontend forms convert local values to UTC.
 
@@ -32,9 +49,9 @@ Browser features should use `api()` in `frontend/src/services/api.ts`, which han
 
 Assignments expose `id`, `title`, `subject`, `dueAt`, `estimatedMinutes`, `priority`, `completed`. Exams expose `startsAt`, `preparationMinutes`, `subject`, `syllabus`. Priority scores come from `backend/src/algorithms/priority.ts`.
 
-Saved tasks have `minutes`, `dueAt`, `completed`, `sourceId`, `sourceKind`, `proposalId`, `userId`. They do **not** have a scheduled start/end time. Return a schedule proposal using actual availability before adding calendar mutations.
+Saved tasks have `minutes`, `dueAt`, `completed`, `sourceId`, `sourceKind`, `proposalId`, `userId`. Confirmed scheduled blocks are stored as `StudySession` records related to `StudyPlan`; the task records remain the source of estimated effort. Proposals use recurring timetable entries, local calendar events and confirmed study sessions as busy periods. Confirm again after rechecking for changes before marking a plan confirmed.
 
-Suggested scheduling boundary, to be implemented by Chavi:
+Scheduling boundary:
 
 ```typescript
 type SchedulingRequest = {
@@ -59,4 +76,8 @@ Coordinate changes to `backend/prisma/schema.prisma`, routes, `frontend/src/App.
 
 ## Current limits
 
-No timetable, attendance, calendar, reminder job or free-slot scheduler is implemented. Chat uses a LangGraph workflow: context retrieval → priority scoring → constrained explicit-command routing → planning or advice. “Plan my studies for 2 hours” creates a reviewable proposal returned in `proposal`; free-form advice calls the configured provider. `trace` shows the visited nodes. Confirmation always uses the explicit `/plans/:id/confirm` route. Chat never dispatches arbitrary database writes. The seven-agent workflow still needs Chavi’s scheduling/conflict/reminder nodes.
+The timetable and attendance are recurring weekly class records, not imported institutional schedules. Attendance must be recorded by the student; there is no automated campus feed. Study proposals schedule the full task effort into 30-minute-grid free slots between 08:00 and 22:00 in the requested timezone, splitting effort into blocks of up to 90 minutes. They do not make bookings outside CampusPilot. In-app reminders are generated while the backend is running and appear in the notification inbox. Authenticated Socket.IO sends new reminders to that user's connected notification screen; email and mobile/browser push are not implemented.
+
+Google Calendar uses OAuth scopes for account identity and event creation. Tokens are encrypted at rest using `GOOGLE_TOKEN_ENCRYPTION_KEY`. Sync uploads only local `CalendarEvent` records, creates events on the primary Google calendar, and records external IDs to avoid repeat creation. It does not import events, apply remote edits, sync timetable entries or study sessions, or delete remote events. Configure the OAuth client and callback in `backend/.env` before use.
+
+Chat uses a LangGraph workflow: context retrieval → priority scoring → constrained explicit-command routing → planning, schedule review, conflict review, reminder summary, or advice. “Plan my studies for 2 hours” creates a reviewable task proposal; free-form advice calls the configured provider. Scheduling, conflict, and reminder requests use deterministic read-only nodes. `trace` shows the visited nodes. Confirmation always uses the explicit `/plans/:id/confirm` or `/study-plans/:id/confirm` route. Chat never dispatches arbitrary database writes.

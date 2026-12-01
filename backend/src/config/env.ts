@@ -10,4 +10,8 @@ export const env = z.object({
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
   OLLAMA_URL: z.string().url().default('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().default('qwen2.5:3b'),
+  GOOGLE_CLIENT_ID: z.string().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().default(''),
+  GOOGLE_REDIRECT_URI: z.string().url().default('http://localhost:4000/api/v1/integrations/google/callback'),
+  GOOGLE_TOKEN_ENCRYPTION_KEY: z.string().default(''),
 }).parse(process.env);

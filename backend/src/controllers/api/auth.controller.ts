@@ -10,13 +10,13 @@ const loginSchema = z.object({ email: z.string().trim().email().max(254).transfo
 const signupSchema = loginSchema.extend({ name: z.string().trim().min(2).max(80), password: z.string().min(8).max(72).refine(v => Buffer.byteLength(v) <= 72, 'Password must be at most 72 bytes.') });
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 const cookieOptions = { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/api/v1/auth' };
-const publicUser = (user: { id: string; name: string; email: string }) => ({ id: user.id, name: user.name, email: user.email });
-function credentials(user: { id: string; name: string; email: string }, refresh: string, res: Response) {
+const publicUser = (user: { id: string; name: string; email: string; timezone: string; onboardingCompleted: boolean }) => ({ id: user.id, name: user.name, email: user.email, timezone: user.timezone, onboardingCompleted: user.onboardingCompleted });
+function credentials(user: { id: string; name: string; email: string; timezone: string; onboardingCompleted: boolean }, refresh: string, res: Response) {
   const accessToken = jwt.sign({}, env.JWT_SECRET, { subject: user.id, expiresIn: '15m', algorithm: 'HS256', issuer: 'campuspilot', audience: 'campuspilot-web' });
   res.cookie('refreshToken', refresh, { ...cookieOptions, maxAge: 7 * 86400000 });
   return { user: publicUser(user), accessToken };
 }
-async function newSession(user: { id: string; name: string; email: string }, res: Response) {
+async function newSession(user: { id: string; name: string; email: string; timezone: string; onboardingCompleted: boolean }, res: Response) {
   const refresh = randomBytes(48).toString('hex');
   await db.refreshToken.create({ data: { userId: user.id, tokenHash: hash(refresh), expiresAt: new Date(Date.now() + 7 * 86400000) } });
   return credentials(user, refresh, res);
@@ -60,7 +60,7 @@ export async function logout(req: Request, res: Response) {
   res.status(204).end();
 }
 export async function me(req: Request, res: Response) {
-  const user = await db.user.findUnique({ where: { id: req.userId! }, select: { id: true, name: true, email: true } });
+  const user = await db.user.findUnique({ where: { id: req.userId! }, select: { id: true, name: true, email: true, timezone: true, onboardingCompleted: true } });
   if (!user) throw new HttpError(401, 'Account not found.');
   res.json(user);
 }

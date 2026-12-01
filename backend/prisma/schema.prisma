@@ -10,6 +10,8 @@ model User {
   name String
   email String @unique
   passwordHash String
+  timezone String @default("UTC")
+  onboardingCompleted Boolean @default(false)
   createdAt DateTime @default(now())
   refreshTokens RefreshToken[]
   assignments Assignment[]
@@ -17,6 +19,13 @@ model User {
   tasks Task[]
   messages ChatMessage[]
   proposals Proposal[]
+  subjects Subject[]
+  timetable Timetable[]
+  attendance Attendance[]
+  calendarEvents CalendarEvent[]
+  studyPlans StudyPlan[]
+  notifications Notification[]
+  integrationAccounts IntegrationAccount[]
 }
 model RefreshToken {
   id String @id @default(cuid())
@@ -65,6 +74,7 @@ model Task {
   sourceKind String
   proposalId String
   proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  studySessions StudySession[]
   @@index([userId, dueAt])
 }
 model Proposal {
@@ -87,4 +97,116 @@ model ChatMessage {
   mode String @default("rules")
   createdAt DateTime @default(now())
   @@index([userId, createdAt])
+}
+
+model Subject {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  code String @default("")
+  color String @default("#65835b")
+  createdAt DateTime @default(now())
+  timetable Timetable[]
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Timetable {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  weekday Int
+  startsAt String
+  endsAt String
+  location String @default("")
+  effectiveFrom DateTime
+  effectiveTo DateTime?
+  createdAt DateTime @default(now())
+  attendance Attendance[]
+  @@index([userId, weekday])
+}
+
+model Attendance {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  timetableId String
+  timetable Timetable @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  classDate DateTime
+  status String
+  note String @default("")
+  createdAt DateTime @default(now())
+  @@unique([timetableId, classDate])
+  @@index([userId, classDate])
+}
+
+model CalendarEvent {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  startsAt DateTime
+  endsAt DateTime
+  kind String @default("personal")
+  externalId String?
+  createdAt DateTime @default(now())
+  @@index([userId, startsAt, endsAt])
+}
+
+model StudyPlan {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  status String @default("proposed")
+  timezone String
+  createdAt DateTime @default(now())
+  sessions StudySession[]
+  @@index([userId, status])
+}
+
+model StudySession {
+  id String @id @default(cuid())
+  planId String
+  plan StudyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  taskId String?
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  title String
+  startsAt DateTime
+  endsAt DateTime
+  completed Boolean @default(false)
+  @@index([planId, startsAt])
+}
+
+model Notification {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  body String
+  kind String @default("reminder")
+  scheduledFor DateTime
+  sentAt DateTime?
+  readAt DateTime?
+  dedupeKey String @unique
+  createdAt DateTime @default(now())
+  @@index([userId, scheduledFor])
+}
+
+model IntegrationAccount {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider String
+  externalAccountId String?
+  accessTokenEncrypted String?
+  refreshTokenEncrypted String?
+  expiresAt DateTime?
+  scopes String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([userId, provider])
 }

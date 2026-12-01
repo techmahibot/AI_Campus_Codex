@@ -2,7 +2,7 @@
 
 Your campus. Your tasks. One academic copilot.
 
-A student workspace for assignments, exams, priorities, study tasks and contextual AI advice. This is Mahi's initial implementation; Chavi's timetable, attendance, calendar and scheduling features are pending integration.
+A student workspace for assignments, exams, timetables, attendance, calendar events, study tasks and contextual AI advice. Mahi's academic and AI foundation is integrated with Chavi's campus scheduling features; see the ownership and implementation status below.
 
 ## Run locally
 
@@ -55,8 +55,12 @@ With `AI_PROVIDER=none`, chat returns a clearly labeled rule-based deadline summ
 - Task breakdown proposals with time budgets; explicit confirmation persists tasks.
 - Plan expiration, repeated-confirmation protection and remaining-effort checks.
 - Task completion and a responsive React interface.
+- Landing and first-run onboarding for timezone and subjects; weekly timetable, subject management and attendance records.
+- Personal calendar events, timezone-aware free-slot proposals that avoid classes, existing calendar events and confirmed study sessions, and explicit schedule confirmation.
+- In-app reminders for assignments, exams and confirmed study sessions; attendance, assignment and study analytics.
+- Optional Google Calendar OAuth connection with encrypted stored tokens and an explicit action to upload selected local calendar events.
 
-Planning creates **study tasks**, not calendar events. It excludes overdue deadlines and asks you to update them. Existing saved sessions count against the source's estimated effort. It does not know timetable availability, detect calendar conflicts or claim to schedule work.
+The AI task-breakdown planner creates **study tasks**, not calendar events. It excludes overdue deadlines and asks you to update them. The separate Study planner uses timetable and calendar availability to propose schedule blocks, which require confirmation.
 
 ## Shared PostgreSQL
 
@@ -120,7 +124,11 @@ docs/INTEGRATION.md
 | Mahi Manjari Singh (`techmahibot`) | Auth, assignments, exams, dashboard, tasks, AI advice and planning/confirmation foundation; connected frontend |
 | Chavi Makana (`chavimakana47-ops`) | Timetable, subjects, attendance, free-slot scheduling, conflict detection, calendar, reminders, notifications and analytics |
 
-Chavi's features are not implemented here. The Mahi-side LangGraph context → priority → orchestrator → planning/advice workflow is implemented. Confirmed execution is a separate explicit action. Chavi’s scheduling/conflict/reminder graph nodes, Google sign-in/calendar synchronization, streaming and production deployment remain pending. Ollama was tested live; Gemini remains unverified with a real key. See `docs/INTEGRATION.md` before editing shared schema or routing.
+See [`CHAVI_STATUS.md`](CHAVI_STATUS.md) for Chavi's assigned work and the implementation status evidenced by this repository snapshot.
+
+The Chavi-owned feature areas are integrated with the shared app. Socket.IO delivers authenticated in-app reminders in real time. Google Calendar OAuth requires credentials and a token-encryption key; sync currently uploads local events only and does not import or mirror remote edits. Browser push, Google sign-in, and production deployment remain pending. Scheduling, conflict review, and reminder queries now have deterministic LangGraph routes. See `docs/INTEGRATION.md` before editing shared schema or routing.
+
+To enable Google Calendar, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and a random `GOOGLE_TOKEN_ENCRYPTION_KEY` of at least 32 characters in `backend/.env`. Register the exact callback URI in Google Cloud Console. Users then connect from Calendar and choose **Sync next 60 days**; only local events are uploaded, and the action may create external calendar entries.
 
 ## Verification
 
@@ -135,6 +143,8 @@ The tests exercise real Express endpoints and Prisma queries against an isolated
 
 ## Deployment notes
 
-The local launcher binds to loopback. For deployment, add a production server/static hosting setup, trusted proxy/CORS configuration, managed database, HTTPS and appropriate provider secrets. Refresh cookies currently use SameSite=Strict; keep frontend and API on the same site. Logout revokes the refresh token; an issued access token remains valid until its 15-minute expiration.
+The local launcher binds to loopback. The production Docker setup serves the frontend and API from one origin; place HTTPS termination and WebSocket forwarding in front of it and persist PostgreSQL data. Refresh cookies use SameSite=Strict. Logout revokes the refresh token; an issued access token remains valid until its 15-minute expiration.
+
+The repository now includes a same-origin Docker production setup and CI workflow. Follow [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) to configure a host, TLS, PostgreSQL persistence, backups, and external provider credentials.
 
 Do not commit `.env`, `.data/`, `node_modules/` or API keys. The single-process rate limiter must be replaced with a shared store before running multiple backend instances.
