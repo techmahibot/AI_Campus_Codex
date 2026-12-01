@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  createdAt DateTime @default(now())
+  refreshTokens RefreshToken[]
+  assignments Assignment[]
+  exams Exam[]
+  tasks Task[]
+  messages ChatMessage[]
+  proposals Proposal[]
+}
+model RefreshToken {
+  id String @id @default(cuid())
+  tokenHash String @unique
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  @@index([userId])
+}
+model Assignment {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  subject String
+  description String @default("")
+  dueAt DateTime
+  estimatedMinutes Int @default(60)
+  priority String @default("medium")
+  completed Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([userId, dueAt])
+}
+model Exam {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  subject String
+  syllabus String @default("")
+  startsAt DateTime
+  preparationMinutes Int @default(120)
+  createdAt DateTime @default(now())
+  @@index([userId, startsAt])
+}
+model Task {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  subject String
+  minutes Int
+  dueAt DateTime
+  completed Boolean @default(false)
+  sourceId String
+  sourceKind String
+  proposalId String
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  @@index([userId, dueAt])
+}
+model Proposal {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payload Json
+  status String @default("pending")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  tasks Task[]
+  @@index([userId, status])
+}
+model ChatMessage {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role String
+  content String
+  mode String @default("rules")
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+}
