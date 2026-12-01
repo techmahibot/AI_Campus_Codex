@@ -52,4 +52,4 @@ The GitHub Actions workflow runs `npm ci`, generates Prisma Client, runs the bac
 
 ## Dependency security status
 
-Express, Zod, and Vite were upgraded to patched releases, and Prisma Client/CLI were upgraded to Prisma 7 with the PostgreSQL driver adapter. `npm audit` still reports a high-severity issue in `effect` 3.20.0, which Prisma 7.10.1 pins through `@prisma/config`. npm's suggested fix downgrades Prisma to an incompatible major version, so this remains open until Prisma publishes an updated config dependency; recheck before public deployment.
+Express, Zod, and Vite were upgraded to patched releases, and Prisma Client/CLI were upgraded to Prisma 7 with the PostgreSQL driver adapter. Root npm overrides keep Prisma's `effect` dependency and Socket.IO's `ws` dependency on patched compatible releases. The latest local `npm audit` reports zero vulnerabilities; run it again before deployment as advisories change over time.

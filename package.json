@@ -6,6 +6,10 @@
     "backend",
     "frontend"
   ],
+  "overrides": {
+    "effect": "^3.22.5",
+    "ws": "^8.23.1"
+  },
   "scripts": {
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",

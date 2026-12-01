@@ -44,7 +44,7 @@ The starting repository snapshot was a shallow clone at commit `513d6fb` (`docs:
 - Schedule proposals are limited to 31 days. Account preferences persist the study days, hours, daily budget, and maximum session length; scheduling uses 15-minute start increments in the requested timezone.
 - Reminders appear in the in-app inbox while the backend is running and are delivered over authenticated Socket.IO. Browser push needs VAPID keys and per-browser opt-in; email reminders are not implemented.
 - Google Calendar sync mirrors one-off events between the app and the primary calendar after the user presses Sync. It does not sync timetable classes or study sessions. Local OAuth was connected and validated with a test account; the first sync imported 464 events and a later sync found no changes. The Google OAuth app remains in testing mode, so only listed test users can connect until publishing/verification is completed.
-- Prisma 7, Zod 4, Express 4.22.3, and Vite 8.4.0 upgrades are in place. `npm audit` still reports Prisma 7.10.1's pinned `effect` 3.20.0 dependency; npm's suggested downgrade is incompatible with this Prisma 7 setup.
+- Prisma 7, Zod 4, Express 4.22.3, and Vite 8.4.0 upgrades are in place. Root npm overrides keep Prisma's `effect` dependency and Socket.IO's `ws` dependency on patched compatible releases; the current `npm audit` reports zero vulnerabilities.
 - Authenticated Socket.IO delivers reminders only to the owning user's active notification screen. Browser push is best-effort and enabled by each browser; email reminders remain out of scope.
 
 Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and a random `GOOGLE_TOKEN_ENCRYPTION_KEY` of at least 32 characters in `backend/.env`. The registered redirect URI must match exactly.
@@ -63,7 +63,7 @@ Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRE
 - [x] Configure Google credentials and complete a live calendar walkthrough for a test user.
 - [x] Complete a local browser walkthrough of onboarding, timetable, attendance, calendar, analytics, and notifications.
 - [x] Add production Docker Compose setup, deployment instructions, and GitHub Actions CI.
-- [ ] Recheck the Prisma CLI dependency advisory when Prisma publishes a patched config dependency.
+- [x] Recheck and resolve the Prisma CLI and Socket.IO dependency advisories using compatible npm overrides; `npm audit` reports zero vulnerabilities.
 - [ ] Deploy the frontend and backend to a hosting provider, configure domain/TLS/backups, and complete the public end-to-end walkthrough.
 
 The test suite and both workspace builds are run as part of the implementation. Production deployment and broad OAuth publishing/verification remain outstanding. See [`docs/INTEGRATION.md`](docs/INTEGRATION.md) for API contracts and setup steps.
