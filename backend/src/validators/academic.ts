@@ -1,0 +1,11 @@
+import { z } from 'zod';
+const title = z.string().trim().min(1).max(160);
+const subject = z.string().trim().min(1).max(80);
+const date = z.string().datetime({ offset: true });
+export const assignmentInput = z.object({ title, subject, description: z.string().trim().max(4000).default(''), dueAt: date, estimatedMinutes: z.number().int().min(15).max(2400).default(60), priority: z.enum(['low', 'medium', 'high']).default('medium') });
+export const assignmentUpdate = assignmentInput.partial().extend({ completed: z.boolean().optional() }).strict();
+export const examInput = z.object({ title, subject, syllabus: z.string().trim().max(4000).default(''), startsAt: date, preparationMinutes: z.number().int().min(30).max(6000).default(120) });
+export const examUpdate = examInput.partial().strict();
+export const taskUpdate = z.object({ completed: z.boolean() }).strict();
+export const chatInput = z.object({ message: z.string().trim().min(1).max(3000) }).strict();
+export const planInput = z.object({ availableMinutes: z.number().int().min(30).max(480).default(120) }).strict();
