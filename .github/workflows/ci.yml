@@ -17,5 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run setup
+        env:
+          DATABASE_URL: postgresql://campus:campus_local_dev@localhost:5432/campuspilot?schema=public
       - run: npm test
       - run: npm run build
