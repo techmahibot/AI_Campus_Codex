@@ -126,7 +126,7 @@ docs/INTEGRATION.md
 
 See [`CHAVI_STATUS.md`](CHAVI_STATUS.md) for Chavi's assigned work and the implementation status evidenced by this repository snapshot.
 
-The Chavi-owned feature areas are integrated with the shared app. Socket.IO delivers authenticated in-app reminders in real time, with optional browser push when VAPID keys are configured and the user opts in. Google Calendar OAuth requires credentials and a token-encryption key; sync imports remote changes and uploads local events on explicit user action. Google sign-in and live OAuth verification remain pending. Scheduling, conflict review, and reminder queries have deterministic LangGraph routes. See `docs/INTEGRATION.md` before editing shared schema or routing.
+The Chavi-owned feature areas are integrated with the shared app. Socket.IO delivers authenticated in-app reminders in real time, with optional browser push when VAPID keys are configured and the user opts in. Google Calendar OAuth and two-way sync have been validated locally with a test user. The OAuth app remains in testing mode and is not verified for general public access; Google Sign-In is a separate feature and is not implemented. Scheduling, conflict review, and reminder queries have deterministic LangGraph routes. See `docs/INTEGRATION.md` before editing shared schema or routing.
 
 To enable Google Calendar, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and a random `GOOGLE_TOKEN_ENCRYPTION_KEY` of at least 32 characters in `backend/.env`. Register the exact callback URI in Google Cloud Console. Users connect from Calendar and choose **Sync next 60 days** to import changes and upload local events.
 
