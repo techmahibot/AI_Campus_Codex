@@ -16,6 +16,8 @@ AI_PROVIDER=none
 
 For Gemini advice, set `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, and optionally `GEMINI_MODEL`. Google Calendar additionally needs `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, an exact `GOOGLE_REDIRECT_URI` ending in `/api/v1/integrations/google/callback`, and a random `GOOGLE_TOKEN_ENCRYPTION_KEY` of at least 32 characters. Do not commit the environment file or secrets.
 
+Browser push notifications additionally need `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, `PUSH_SUBSCRIPTION_ENCRYPTION_KEY` (at least 32 characters), and `PUSH_VAPID_SUBJECT`. Generate the VAPID pair with `npx web-push generate-vapid-keys`; use an operator contact such as `mailto:you@example.com` for the subject. Users enable browser permission from the Notifications page.
+
 Build and start the app:
 
 ```bash

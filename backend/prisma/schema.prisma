@@ -28,6 +28,7 @@ model User {
   studyPlans StudyPlan[]
   notifications Notification[]
   integrationAccounts IntegrationAccount[]
+  webPushSubscriptions WebPushSubscription[]
 }
 model RefreshToken {
   id String @id @default(cuid())
@@ -165,6 +166,9 @@ model StudyPlan {
   title String
   status String @default("proposed")
   timezone String
+  replacementForId String?
+  replacementFor StudyPlan? @relation("StudyPlanReplacement", fields: [replacementForId], references: [id], onDelete: SetNull)
+  replacements StudyPlan[] @relation("StudyPlanReplacement")
   createdAt DateTime @default(now())
   sessions StudySession[]
   @@index([userId, status])
@@ -207,8 +211,19 @@ model IntegrationAccount {
   accessTokenEncrypted String?
   refreshTokenEncrypted String?
   expiresAt DateTime?
+  syncToken String?
   scopes String @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([userId, provider])
+}
+
+model WebPushSubscription {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint String @unique
+  keysEncrypted String
+  createdAt DateTime @default(now())
+  @@index([userId])
 }

@@ -56,9 +56,9 @@ With `AI_PROVIDER=none`, chat returns a clearly labeled rule-based deadline summ
 - Plan expiration, repeated-confirmation protection and remaining-effort checks.
 - Task completion and a responsive React interface.
 - Landing and first-run onboarding for timezone and subjects; weekly timetable, subject management and attendance records.
-- Personal calendar events, timezone-aware free-slot proposals that avoid classes, existing calendar events and confirmed study sessions, and explicit schedule confirmation.
-- In-app reminders for assignments, exams and confirmed study sessions; attendance, assignment and study analytics.
-- Optional Google Calendar OAuth connection with encrypted stored tokens and an explicit action to upload selected local calendar events.
+- Personal calendar events, timezone-aware free-slot proposals that avoid classes and commitments, explicit confirmation and rescheduling of study plans.
+- Attendance eligibility estimates based on a configurable institutional target; in-app/browser reminders for assignments, exams and confirmed study sessions; academic analytics.
+- Optional Google Calendar OAuth with encrypted stored tokens, incremental two-way event sync, and explicit user-triggered local event upload.
 
 The AI task-breakdown planner creates **study tasks**, not calendar events. It excludes overdue deadlines and asks you to update them. The separate Study planner uses timetable and calendar availability to propose schedule blocks, which require confirmation.
 
@@ -126,9 +126,9 @@ docs/INTEGRATION.md
 
 See [`CHAVI_STATUS.md`](CHAVI_STATUS.md) for Chavi's assigned work and the implementation status evidenced by this repository snapshot.
 
-The Chavi-owned feature areas are integrated with the shared app. Socket.IO delivers authenticated in-app reminders in real time. Google Calendar OAuth requires credentials and a token-encryption key; sync currently uploads local events only and does not import or mirror remote edits. Browser push, Google sign-in, and production deployment remain pending. Scheduling, conflict review, and reminder queries now have deterministic LangGraph routes. See `docs/INTEGRATION.md` before editing shared schema or routing.
+The Chavi-owned feature areas are integrated with the shared app. Socket.IO delivers authenticated in-app reminders in real time, with optional browser push when VAPID keys are configured and the user opts in. Google Calendar OAuth requires credentials and a token-encryption key; sync imports remote changes and uploads local events on explicit user action. Google sign-in and live OAuth verification remain pending. Scheduling, conflict review, and reminder queries have deterministic LangGraph routes. See `docs/INTEGRATION.md` before editing shared schema or routing.
 
-To enable Google Calendar, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and a random `GOOGLE_TOKEN_ENCRYPTION_KEY` of at least 32 characters in `backend/.env`. Register the exact callback URI in Google Cloud Console. Users then connect from Calendar and choose **Sync next 60 days**; only local events are uploaded, and the action may create external calendar entries.
+To enable Google Calendar, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and a random `GOOGLE_TOKEN_ENCRYPTION_KEY` of at least 32 characters in `backend/.env`. Register the exact callback URI in Google Cloud Console. Users connect from Calendar and choose **Sync next 60 days** to import changes and upload local events.
 
 ## Verification
 

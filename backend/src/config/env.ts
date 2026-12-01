@@ -14,4 +14,8 @@ export const env = z.object({
   GOOGLE_CLIENT_SECRET: z.string().default(''),
   GOOGLE_REDIRECT_URI: z.string().url().default('http://localhost:4000/api/v1/integrations/google/callback'),
   GOOGLE_TOKEN_ENCRYPTION_KEY: z.string().default(''),
+  PUSH_VAPID_PUBLIC_KEY: z.string().default(''),
+  PUSH_VAPID_PRIVATE_KEY: z.string().default(''),
+  PUSH_SUBSCRIPTION_ENCRYPTION_KEY: z.string().default(''),
+  PUSH_VAPID_SUBJECT: z.string().default('mailto:campuspilot@example.com'),
 }).parse(process.env);

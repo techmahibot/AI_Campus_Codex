@@ -59,19 +59,101 @@ async function freshToken(userId: string) {
   account = await db.integrationAccount.update({ where: { id: account.id }, data: { accessTokenEncrypted: encrypt(result.access_token), expiresAt: new Date(Date.now() + (result.expires_in ?? 3600) * 1000) } });
   return { account, accessToken: result.access_token };
 }
+type GoogleEvent = {
+  id?: string;
+  status?: string;
+  summary?: string;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+  extendedProperties?: { private?: { campusPilotEventId?: string } };
+};
+function googleDate(value?: { dateTime?: string; date?: string }) {
+  if (value?.dateTime) return new Date(value.dateTime);
+  if (value?.date) return new Date(`${value.date}T00:00:00.000Z`);
+  return null;
+}
+async function listGoogleEvents(accessToken: string, initialSyncToken: string | null) {
+  const events: GoogleEvent[] = [];
+  let pageToken: string | undefined;
+  let nextSyncToken: string | undefined;
+  do {
+    const url = new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events');
+    url.searchParams.set('showDeleted', 'true');
+    url.searchParams.set('singleEvents', 'true');
+    url.searchParams.set('maxResults', '2500');
+    if (initialSyncToken) url.searchParams.set('syncToken', initialSyncToken);
+    if (pageToken) url.searchParams.set('pageToken', pageToken);
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({})) as { error?: { message?: string } };
+      throw Object.assign(new HttpError(502, result.error?.message ?? 'Google Calendar could not list events.'), { googleStatus: response.status });
+    }
+    const result = await response.json() as { items?: GoogleEvent[]; nextPageToken?: string; nextSyncToken?: string };
+    events.push(...(result.items ?? []));
+    pageToken = result.nextPageToken;
+    if (result.nextSyncToken) nextSyncToken = result.nextSyncToken;
+  } while (pageToken);
+  return { events, nextSyncToken };
+}
+export async function deleteGoogleEventForUser(userId: string, eventId: string) {
+  const { accessToken } = await freshToken(userId);
+  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok && response.status !== 404 && response.status !== 410) {
+    const result = await response.json().catch(() => ({})) as { error?: { message?: string } };
+    throw new HttpError(502, result.error?.message ?? 'Google Calendar could not delete this event.');
+  }
+}
 export async function syncEvents(req: Request, res: Response) {
   const input = z.object({ start: z.string().datetime({ offset: true }), end: z.string().datetime({ offset: true }) }).strict().parse(req.body);
   const start = new Date(input.start), end = new Date(input.end);
   if (end <= start || end.getTime() - start.getTime() > 90 * 86400000) throw new HttpError(400, 'Choose a valid calendar sync window of 90 days or less.');
   const { account, accessToken } = await freshToken(req.userId!);
-  const events = await db.calendarEvent.findMany({ where: { userId: req.userId!, startsAt: { lt: end }, endsAt: { gt: start } }, orderBy: { startsAt: 'asc' } });
-  let created = 0, unchanged = 0;
-  for (const event of events) {
-    if (event.externalId) { unchanged++; continue; }
+  let listed: Awaited<ReturnType<typeof listGoogleEvents>>;
+  let expiredSyncToken = false;
+  let expiredTokenDeletions = 0;
+  try {
+    listed = await listGoogleEvents(accessToken, account.syncToken);
+  } catch (error) {
+    if ((error as { googleStatus?: number }).googleStatus !== 410 || !account.syncToken) throw error;
+    expiredSyncToken = true;
+    listed = await listGoogleEvents(accessToken, null);
+  }
+  if (expiredSyncToken) {
+    const liveRemoteIds = new Set(listed.events.filter(event => event.id && event.status !== 'cancelled').map(event => event.id!));
+    const linked = await db.calendarEvent.findMany({ where: { userId: req.userId!, externalId: { not: null } }, select: { id: true, externalId: true } });
+    for (const event of linked) if (event.externalId && !liveRemoteIds.has(event.externalId)) { await db.calendarEvent.delete({ where: { id: event.id } }); expiredTokenDeletions++; }
+  }
+  let imported = 0, updated = 0, deleted = expiredTokenDeletions, created = 0, unchanged = 0;
+  for (const remote of listed.events) {
+    if (!remote.id) continue;
+    const existing = await db.calendarEvent.findFirst({ where: { userId: req.userId!, externalId: remote.id } });
+    if (remote.status === 'cancelled') {
+      if (existing) { await db.calendarEvent.delete({ where: { id: existing.id } }); deleted++; }
+      continue;
+    }
+    const startsAt = googleDate(remote.start), endsAt = googleDate(remote.end);
+    if (!startsAt || !endsAt || Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt <= startsAt) continue;
+    const linkedId = remote.extendedProperties?.private?.campusPilotEventId;
+    const linkedLocal = linkedId ? await db.calendarEvent.findFirst({ where: { id: linkedId, userId: req.userId! } }) : null;
+    const local = existing ?? linkedLocal;
+    if (local) {
+      const changed = local.title !== (remote.summary || 'Untitled event') || local.startsAt.getTime() !== startsAt.getTime() || local.endsAt.getTime() !== endsAt.getTime() || local.externalId !== remote.id;
+      if (changed) {
+        await db.calendarEvent.update({ where: { id: local.id }, data: { title: remote.summary || 'Untitled event', startsAt, endsAt, externalId: remote.id } });
+        updated++;
+      } else unchanged++;
+    } else {
+      await db.calendarEvent.create({ data: { userId: req.userId!, title: remote.summary || 'Untitled event', startsAt, endsAt, kind: 'google', externalId: remote.id } });
+      imported++;
+    }
+  }
+  const localEvents = await db.calendarEvent.findMany({ where: { userId: req.userId!, externalId: null, startsAt: { lt: end }, endsAt: { gt: start } }, orderBy: { startsAt: 'asc' } });
+  for (const event of localEvents) {
     const response = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ summary: event.title, start: { dateTime: event.startsAt.toISOString() }, end: { dateTime: event.endsAt.toISOString() }, extendedProperties: { private: { campusPilotEventId: event.id } } }) });
     const result = await response.json() as { id?: string; error?: { message?: string } };
-    if (!response.ok || !result.id) throw new HttpError(502, result.error?.message ?? 'Google Calendar could not save an event. Some earlier events may already have synced.');
+    if (!response.ok || !result.id) throw new HttpError(502, result.error?.message ?? 'Google Calendar could not save an event. Earlier events may already have synced.');
     await db.calendarEvent.updateMany({ where: { id: event.id, userId: req.userId!, externalId: null }, data: { externalId: result.id } }); created++;
   }
-  res.json({ created, unchanged, account: account.externalAccountId, message: 'Local calendar events in the selected date range were sent to Google Calendar.' });
+  if (listed.nextSyncToken) await db.integrationAccount.update({ where: { id: account.id }, data: { syncToken: listed.nextSyncToken } });
+  res.json({ imported, updated, deleted, created, unchanged, account: account.externalAccountId, message: 'Google Calendar changes were imported and local events in the selected date range were uploaded.' });
 }

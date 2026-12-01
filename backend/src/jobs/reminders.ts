@@ -1,5 +1,6 @@
 import { db } from '../config/db.ts';
 import type { Server } from 'socket.io';
+import { sendWebPush } from '../services/web-push.ts';
 
 // Creates in-app reminders once per academic record. Delivery stays inside the app.
 export async function generateReminders(io?: Server) {
@@ -18,6 +19,7 @@ export async function generateReminders(io?: Server) {
     try {
       const created = await db.notification.create({ data: reminder });
       io?.to(`user:${created.userId}`).emit('notification', { id: created.id, title: created.title, body: created.body, kind: created.kind, scheduledFor: created.scheduledFor, readAt: created.readAt });
+      await sendWebPush(created.userId, { id: created.id, title: created.title, body: created.body, kind: created.kind });
     } catch (error) {
       const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
       if (code !== 'P2002') throw error;

@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createCipheriv, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { PGlite } from '@electric-sql/pglite';
@@ -10,6 +11,12 @@ process.env.DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:55439/postg
 process.env.JWT_SECRET = 'test-secret-with-at-least-32-characters-only-for-tests';
 process.env.NODE_ENV = 'test';
 process.env.AI_PROVIDER = 'none';
+process.env.GOOGLE_CLIENT_ID = 'google-test-client';
+process.env.GOOGLE_CLIENT_SECRET = 'google-test-secret';
+process.env.GOOGLE_TOKEN_ENCRYPTION_KEY = 'test-google-encryption-key-at-least-32-characters';
+process.env.PUSH_VAPID_PUBLIC_KEY = 'BFQS3fLtYGYhE2jRrxu1tPW-GeKEBBdVShqgne4FpmrktpSKVXOvfRmhBqgeA2GqVw5nr1_58grFblQ38RRTdEc';
+process.env.PUSH_VAPID_PRIVATE_KEY = 'PEnPfeqDwiFMG59yo9VvkDsSgWX-ZXHsXzimneaS44I';
+process.env.PUSH_SUBSCRIPTION_ENCRYPTION_KEY = 'test-push-subscription-encryption-key-is-long-enough';
 let pg: PGlite, socket: PGLiteSocketServer, http: Server;
 let base = '', mahi = '', chavi = '', assignmentId = '', planId = '', refreshToken = '', oldRefresh = '';
 let database: (typeof import('../src/config/db.ts'))['db'];
@@ -22,6 +29,9 @@ before(async () => {
   pg = await PGlite.create();
   await pg.exec(await readFile(new URL('../prisma/migrations/20261201_initial/migration.sql', import.meta.url), 'utf8'));
   await pg.exec(await readFile(new URL('../prisma/migrations/20261201_z_chavi_features/migration.sql', import.meta.url), 'utf8'));
+  await pg.exec(await readFile(new URL('../prisma/migrations/20261202_google_calendar_sync/migration.sql', import.meta.url), 'utf8'));
+  await pg.exec(await readFile(new URL('../prisma/migrations/20261203_browser_push/migration.sql', import.meta.url), 'utf8'));
+  await pg.exec(await readFile(new URL('../prisma/migrations/20261204_study_rescheduling/migration.sql', import.meta.url), 'utf8'));
   socket = new PGLiteSocketServer({ db: pg, host: '127.0.0.1', port: 55439, maxConnections: 3 });
   await socket.start();
   const { app } = await import('../src/app.ts');
@@ -107,6 +117,63 @@ test('onboarding, timetable, attendance, calendar and analytics stay account sco
   const analytics = await request('/analytics', 'GET', undefined, chavi);
   assert.equal(analytics.status, 200);
   assert.equal(analytics.data.attendance.present, 1);
+  assert.equal((await request('/analytics?attendanceTarget=100', 'GET', undefined, chavi)).data.perSubject[0].eligible, true);
+  assert.equal((await request('/analytics?attendanceTarget=101', 'GET', undefined, chavi)).status, 400);
+});
+test('Google Calendar sync imports, updates and deletes remote events, exports local events and uses incremental tokens', async () => {
+  const chaviId = (await request('/auth/me', 'GET', undefined, chavi)).data.id as string;
+  const encryptionKey = createHash('sha256').update(process.env.GOOGLE_TOKEN_ENCRYPTION_KEY!).digest();
+  const iv = Buffer.alloc(12, 7), cipher = createCipheriv('aes-256-gcm', encryptionKey, iv);
+  const ciphertext = Buffer.concat([cipher.update('google-access-token', 'utf8'), cipher.final()]);
+  const sealedToken = `${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${ciphertext.toString('base64url')}`;
+  await database.integrationAccount.create({ data: { userId: chaviId, provider: 'google_calendar', externalAccountId: 'chavi@gmail.com', accessTokenEncrypted: sealedToken, expiresAt: new Date(Date.now() + 3600000), scopes: 'https://www.googleapis.com/auth/calendar.events' } });
+  const startsAt = new Date(Date.now() + 10 * 86400000), endsAt = new Date(startsAt.getTime() + 3600000);
+  const old = await database.calendarEvent.create({ data: { userId: chaviId, title: 'Old Google title', startsAt, endsAt, externalId: 'remote-update' } });
+  const removed = await database.calendarEvent.create({ data: { userId: chaviId, title: 'Deleted remotely', startsAt, endsAt, externalId: 'remote-delete' } });
+  const remoteUpdated = { id: 'remote-update', summary: 'Updated in Google', start: { dateTime: startsAt.toISOString() }, end: { dateTime: endsAt.toISOString() } };
+  const remoteNew = { id: 'remote-new', summary: 'Google study session', start: { dateTime: startsAt.toISOString() }, end: { dateTime: endsAt.toISOString() } };
+  const realFetch = globalThis.fetch;
+  const googleRequests: { url: URL; method: string; body?: string }[] = [];
+  let listCount = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.hostname !== 'www.googleapis.com') return realFetch(input, init);
+    const method = init?.method ?? 'GET';
+    googleRequests.push({ url, method, body: typeof init?.body === 'string' ? init.body : undefined });
+    if (method === 'POST') return Response.json({ id: 'uploaded-local-event' }, { status: 200 });
+    if (method === 'DELETE') return new Response(null, { status: 204 });
+    listCount++;
+    return Response.json(listCount === 1
+      ? { items: [remoteUpdated, remoteNew, { id: 'remote-delete', status: 'cancelled' }], nextSyncToken: 'sync-token-1' }
+      : { items: [remoteUpdated], nextSyncToken: 'sync-token-2' });
+  }) as typeof fetch;
+  try {
+    const window = { start: new Date(Date.now() - 86400000).toISOString(), end: new Date(Date.now() + 60 * 86400000).toISOString() };
+    const first = await request('/integrations/google/sync', 'POST', window, chavi);
+    assert.equal(first.status, 200);
+    assert.deepEqual({ imported: first.data.imported, updated: first.data.updated, deleted: first.data.deleted }, { imported: 1, updated: 1, deleted: 1 });
+    assert.ok(first.data.created >= 1);
+    assert.equal((await database.calendarEvent.findUnique({ where: { id: old.id } }))?.title, 'Updated in Google');
+    assert.equal(await database.calendarEvent.findUnique({ where: { id: removed.id } }), null);
+    const imported = await database.calendarEvent.findFirst({ where: { userId: chaviId, externalId: 'remote-new' } });
+    assert.equal(imported?.kind, 'google');
+    assert.equal((await database.integrationAccount.findUnique({ where: { userId_provider: { userId: chaviId, provider: 'google_calendar' } } }))?.syncToken, 'sync-token-1');
+    const uploaded = googleRequests.find(call => call.method === 'POST');
+    assert.equal(JSON.parse(uploaded?.body ?? '{}').extendedProperties.private.campusPilotEventId !== undefined, true);
+
+    const second = await request('/integrations/google/sync', 'POST', window, chavi);
+    assert.equal(second.status, 200);
+    assert.equal(second.data.updated, 0);
+    assert.equal(second.data.unchanged, 1);
+    assert.equal(googleRequests.filter(call => call.method === 'POST').length, first.data.created);
+    assert.equal(googleRequests.find(call => call.method === 'GET' && call.url.searchParams.has('syncToken'))?.url.searchParams.get('syncToken'), 'sync-token-1');
+    assert.equal((await database.integrationAccount.findUnique({ where: { userId_provider: { userId: chaviId, provider: 'google_calendar' } } }))?.syncToken, 'sync-token-2');
+
+    assert.equal((await request(`/calendar/events/${imported?.id}`, 'DELETE', undefined, chavi)).status, 204);
+    assert.ok(googleRequests.some(call => call.method === 'DELETE' && call.url.pathname.endsWith('/remote-new')));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 test('study scheduling proposes free blocks, confirms explicitly, and rechecks conflicts', async () => {
   assert.equal((await request('/assignments', 'POST', { title: 'Scheduling test task', subject: 'Web Design', dueAt: new Date(Date.now() + 5 * 86400000).toISOString(), estimatedMinutes: 90, priority: 'high' }, chavi)).status, 201);
@@ -124,6 +191,26 @@ test('study scheduling proposes free blocks, confirms explicitly, and rechecks c
   assert.equal((await request('/calendar/events', 'POST', { title: 'New commitment', startsAt: slot.startsAt, endsAt: slot.endsAt, kind: 'personal' }, chavi)).status, 201);
   assert.equal((await request(`/study-plans/${schedule.data.id}/confirm`, 'POST', undefined, chavi)).status, 409);
   assert.equal((await request(`/study-plans/${schedule.data.id}`, 'DELETE', undefined, chavi)).status, 204);
+});
+test('confirmed study sessions can be proposed and confirmed at a new time', async () => {
+  const dueAt = new Date(Date.now() + 12 * 86400000).toISOString();
+  const assignment = await request('/assignments', 'POST', { title: 'Reschedule coursework', subject: 'Web Design', dueAt, estimatedMinutes: 60 }, chavi);
+  const taskPlan = await request('/plans', 'POST', { availableMinutes: 60 }, chavi);
+  const tasks = await request(`/plans/${taskPlan.data.id}/confirm`, 'POST', undefined, chavi);
+  const taskId = tasks.data.tasks.find((task: { sourceId: string }) => task.sourceId === assignment.data.id)?.id ?? tasks.data.tasks[0].id;
+  const window = { taskIds: [taskId], windowStart: new Date(Date.now() + 2 * 86400000).toISOString(), windowEnd: new Date(Date.now() + 5 * 86400000).toISOString(), timezone: 'UTC' };
+  const firstProposal = await request('/study-plans/proposals', 'POST', window, chavi);
+  assert.equal(firstProposal.status, 201);
+  const firstPlan = await request(`/study-plans/${firstProposal.data.id}/confirm`, 'POST', undefined, chavi);
+  assert.equal(firstPlan.status, 200);
+  const replacement = await request('/study-plans/proposals', 'POST', { replacementForId: firstPlan.data.id, windowStart: window.windowStart, windowEnd: window.windowEnd, timezone: 'UTC' }, chavi);
+  assert.equal(replacement.status, 201);
+  assert.equal(replacement.data.sessions.length, firstPlan.data.sessions.length);
+  assert.equal((await request(`/study-plans/${replacement.data.id}/confirm`, 'POST', undefined, chavi)).status, 200);
+  const plans = await request('/study-plans', 'GET', undefined, chavi);
+  assert.equal(plans.data.find((plan: { id: string }) => plan.id === firstPlan.data.id).status, 'rescheduled');
+  assert.equal(plans.data.find((plan: { id: string }) => plan.id === replacement.data.id).status, 'confirmed');
+  assert.equal((await request('/study-plans/proposals', 'POST', { replacementForId: firstPlan.data.id, windowStart: window.windowStart, windowEnd: window.windowEnd, timezone: 'UTC' }, mahi)).status, 404);
 });
 test('reminder generation is idempotent and reminders are account scoped', async () => {
   const dueAt = new Date(Date.now() + 3 * 3600000).toISOString();
@@ -167,6 +254,21 @@ test('authenticated realtime notification delivery is restricted to the owning a
     owner.disconnect(); other.disconnect();
     await new Promise<void>(resolve => realtime.close(() => resolve()));
   }
+});
+test('browser push subscription is configured, encrypted, and scoped to its account', async () => {
+  const initial = await request('/notifications/push/status', 'GET', undefined, chavi);
+  assert.equal(initial.data.configured, true);
+  assert.equal(initial.data.subscribed, false);
+  const subscription = { endpoint: 'https://push.example.test/subscription/one', keys: { p256dh: 'A'.repeat(80), auth: 'B'.repeat(24) } };
+  assert.equal((await request('/notifications/push/subscriptions', 'POST', subscription, chavi)).status, 201);
+  assert.equal((await request('/notifications/push/status', 'GET', undefined, chavi)).data.subscribed, true);
+  assert.equal((await request('/notifications/push/status', 'GET', undefined, mahi)).data.subscribed, false);
+  const stored = await database.webPushSubscription.findUnique({ where: { endpoint: subscription.endpoint } });
+  assert.ok(stored);
+  assert.equal(stored.keysEncrypted.includes(subscription.keys.auth), false);
+  assert.equal((await request('/notifications/push/subscriptions', 'DELETE', { endpoint: subscription.endpoint }, mahi)).status, 404);
+  assert.equal((await request('/notifications/push/subscriptions', 'DELETE', { endpoint: subscription.endpoint }, chavi)).status, 204);
+  assert.equal((await request('/notifications/push/status', 'GET', undefined, chavi)).data.subscribed, false);
 });
 test('rule-based chat is labeled and history is isolated', async () => {
   const chat = await request('/chat', 'POST', { message: 'What should I do first?' });

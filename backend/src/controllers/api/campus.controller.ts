@@ -3,6 +3,8 @@ import { db } from '../../config/db.ts';
 import { HttpError } from '../../middleware/errors.ts';
 import { attendanceInput, eventInput, scheduleInput, subjectInput, timetableInput } from '../../validators/campus.ts';
 import { z } from 'zod';
+import { deleteGoogleEventForUser } from './google.controller.ts';
+import { attendanceEligibility } from '../../algorithms/attendance.ts';
 
 const uid = (req: Request) => req.userId!;
 const onboardingInput = z.object({ timezone: z.string().trim().min(1).max(80), subjects: z.array(z.string().trim().min(1).max(120)).max(12) }).strict().refine(v => new Set(v.subjects.map(s => s.toLowerCase())).size === v.subjects.length, { message: 'Subject names must be unique.' });
@@ -83,7 +85,10 @@ export async function createEvent(req: Request, res: Response) {
   res.status(201).json(await db.calendarEvent.create({ data: { ...input, startsAt, endsAt, userId: uid(req) } }));
 }
 export async function deleteEvent(req: Request, res: Response) {
-  const result = await db.calendarEvent.deleteMany({ where: { id: String(req.params.id), userId: uid(req) } });
+  const event = await db.calendarEvent.findFirst({ where: { id: String(req.params.id), userId: uid(req) } });
+  if (!event) throw new HttpError(404, 'Calendar event not found.');
+  if (event.externalId) await deleteGoogleEventForUser(uid(req), event.externalId);
+  const result = await db.calendarEvent.deleteMany({ where: { id: event.id, userId: uid(req) } });
   if (!result.count) throw new HttpError(404, 'Calendar event not found.'); res.status(204).end();
 }
 
@@ -91,12 +96,16 @@ export async function proposeSchedule(req: Request, res: Response) {
   const input = scheduleInput.parse(req.body), start = new Date(input.windowStart), end = new Date(input.windowEnd);
   try { new Intl.DateTimeFormat('en', { timeZone: input.timezone }).format(new Date()); } catch { throw new HttpError(400, 'Choose a valid IANA timezone.'); }
   if (end.getTime() - start.getTime() > 31 * 86400000) throw new HttpError(400, 'Choose a scheduling window of 31 days or less.');
-  const tasks = await db.task.findMany({ where: { userId: uid(req), id: { in: input.taskIds }, completed: false }, orderBy: { dueAt: 'asc' } });
-  if (tasks.length !== new Set(input.taskIds).size) throw new HttpError(404, 'One or more selected tasks were not found or are complete.');
+  const replacedPlan = input.replacementForId ? await db.studyPlan.findFirst({ where: { id: input.replacementForId, userId: uid(req), status: 'confirmed' }, include: { sessions: true } }) : null;
+  if (input.replacementForId && !replacedPlan) throw new HttpError(404, 'Confirmed study plan not found.');
+  const taskIds = replacedPlan ? [...new Set(replacedPlan.sessions.flatMap(s => s.taskId ? [s.taskId] : []))] : input.taskIds ?? [];
+  if (!taskIds.length) throw new HttpError(400, 'This study plan has no tasks to reschedule.');
+  const tasks = await db.task.findMany({ where: { userId: uid(req), id: { in: taskIds }, completed: false }, orderBy: { dueAt: 'asc' } });
+  if (tasks.length !== taskIds.length) throw new HttpError(409, 'One or more tasks in this plan are no longer available.');
   const [events, classes, sessions] = await Promise.all([
     db.calendarEvent.findMany({ where: { userId: uid(req), startsAt: { lt: end }, endsAt: { gt: start } } }),
     db.timetable.findMany({ where: { userId: uid(req), effectiveFrom: { lt: end }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: start } }] }, include: { subject: true } }),
-    db.studySession.findMany({ where: { plan: { userId: uid(req), status: 'confirmed' }, startsAt: { lt: end }, endsAt: { gt: start } } }),
+    db.studySession.findMany({ where: { plan: { userId: uid(req), status: 'confirmed', ...(replacedPlan ? { id: { not: replacedPlan.id } } : {}) }, startsAt: { lt: end }, endsAt: { gt: start } } }),
   ]);
   const busy: { startsAt: Date; endsAt: Date }[] = [...events, ...sessions];
   const dayKeys = new Set<string>();
@@ -129,7 +138,7 @@ export async function proposeSchedule(req: Request, res: Response) {
       for (let i = sessionsProposed.length - 1; i >= 0; i--) if (sessionsProposed[i].taskId === task.id) sessionsProposed.splice(i, 1);
     }
   }
-  const plan = await db.studyPlan.create({ data: { userId: uid(req), title: 'Proposed study schedule', timezone: input.timezone, sessions: { create: sessionsProposed.map(s => ({ taskId: s.taskId, title: s.title, startsAt: s.startsAt, endsAt: s.endsAt })) } }, include: { sessions: true } });
+  const plan = await db.studyPlan.create({ data: { userId: uid(req), title: replacedPlan ? 'Proposed reschedule' : 'Proposed study schedule', timezone: input.timezone, replacementForId: replacedPlan?.id, sessions: { create: sessionsProposed.map(s => ({ taskId: s.taskId, title: s.title, startsAt: s.startsAt, endsAt: s.endsAt })) } }, include: { sessions: true } });
   res.status(201).json({ id: plan.id, timezone: plan.timezone, sessions: plan.sessions, unscheduledTaskIds: tasks.filter(t => !sessionsProposed.some(s => s.taskId === t.id)).map(t => t.id), notice: 'Review the proposed times before confirming. No external calendar was changed.' });
 }
 export async function confirmSchedule(req: Request, res: Response) {
@@ -142,7 +151,7 @@ export async function confirmSchedule(req: Request, res: Response) {
     const [events, classes, otherSessions] = await Promise.all([
       tx.calendarEvent.findMany({ where: { userId: uid(req), startsAt: { lt: new Date(Math.max(...plan.sessions.map(s => s.endsAt.getTime()))) }, endsAt: { gt: new Date(Math.min(...plan.sessions.map(s => s.startsAt.getTime()))) } } }),
       tx.timetable.findMany({ where: { userId: uid(req) }, orderBy: { weekday: 'asc' } }),
-      tx.studySession.findMany({ where: { plan: { userId: uid(req), status: 'confirmed' } } }),
+      tx.studySession.findMany({ where: { plan: { userId: uid(req), status: 'confirmed', ...(plan.replacementForId ? { id: { not: plan.replacementForId } } : {}) } } }),
     ]);
     for (let i = 0; i < plan.sessions.length; i++) for (let j = i + 1; j < plan.sessions.length; j++) if (overlaps(plan.sessions[i], plan.sessions[j])) throw new HttpError(409, 'Proposed study sessions overlap.');
     if (plan.sessions.some(s => events.some(e => overlaps(s, e)) || otherSessions.some(e => overlaps(s, e)))) throw new HttpError(409, 'Your calendar changed and this proposal now conflicts. Please make a new proposal.');
@@ -152,6 +161,10 @@ export async function confirmSchedule(req: Request, res: Response) {
       const p = dateParts(s.startsAt, plan.timezone), weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), startClock = new Intl.DateTimeFormat('en-GB', { timeZone: plan.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(s.startsAt), endClock = new Intl.DateTimeFormat('en-GB', { timeZone: plan.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(s.endsAt), localDayStart = localToUtc(`${p.year}-${p.month}-${p.day}`, '00:00', plan.timezone), localDayEnd = localToUtc(`${p.year}-${p.month}-${p.day}`, '23:59', plan.timezone);
       if (classes.some(c => c.weekday === weekday && c.effectiveFrom <= localDayEnd && (!c.effectiveTo || c.effectiveTo >= localDayStart) && minutes(c.startsAt) < minutes(endClock) && minutes(c.endsAt) > minutes(startClock))) throw new HttpError(409, 'Your timetable changed and this proposal now conflicts. Please make a new proposal.');
     }
+    if (plan.replacementForId) {
+      const replaced = await tx.studyPlan.updateMany({ where: { id: plan.replacementForId, userId: uid(req), status: 'confirmed' }, data: { status: 'rescheduled' } });
+      if (!replaced.count) throw new HttpError(409, 'This study plan has already been rescheduled. Review a new proposal.');
+    }
     return tx.studyPlan.update({ where: { id: plan.id }, data: { status: 'confirmed' }, include: { sessions: true } });
   }, { isolationLevel: 'Serializable' });
   res.json(confirmed);
@@ -159,15 +172,16 @@ export async function confirmSchedule(req: Request, res: Response) {
 export async function listPlans(req: Request, res: Response) { res.json(await db.studyPlan.findMany({ where: { userId: uid(req) }, include: { sessions: true }, orderBy: { createdAt: 'desc' } })); }
 export async function discardPlan(req: Request, res: Response) { const result = await db.studyPlan.deleteMany({ where: { id: String(req.params.id), userId: uid(req), status: 'proposed' } }); if (!result.count) throw new HttpError(404, 'Open schedule proposal not found.'); res.status(204).end(); }
 export async function analytics(req: Request, res: Response) {
+  const target = z.coerce.number().int().min(1).max(100).default(75).parse(req.query.attendanceTarget ?? 75);
   const [subjects, attendance, assignments, exams, tasks, sessions] = await Promise.all([
     db.subject.findMany({ where: { userId: uid(req) }, include: { timetable: { include: { attendance: true } } } }),
     db.attendance.findMany({ where: { userId: uid(req) } }),
     db.assignment.findMany({ where: { userId: uid(req) } }), db.exam.count({ where: { userId: uid(req) } }),
     db.task.findMany({ where: { userId: uid(req) } }), db.studySession.findMany({ where: { plan: { userId: uid(req), status: 'confirmed' } } }),
   ]);
-  const perSubject = subjects.map(subject => { const records = subject.timetable.flatMap(t => t.attendance), eligible = records.filter(a => a.status !== 'excused'), present = eligible.filter(a => a.status === 'present' || a.status === 'late').length; return { id: subject.id, name: subject.name, sessions: records.length, eligible: eligible.length, present, percentage: eligible.length ? Math.round(present / eligible.length * 100) : null }; });
+  const perSubject = subjects.map(subject => { const records = subject.timetable.flatMap(t => t.attendance), eligible = records.filter(a => a.status !== 'excused'), present = eligible.filter(a => a.status === 'present' || a.status === 'late').length; return { id: subject.id, name: subject.name, sessions: records.length, ...attendanceEligibility(present, eligible.length, target) }; });
   const eligible = attendance.filter(a => a.status !== 'excused');
-  res.json({ attendance: { total: eligible.length, present: eligible.filter(a => a.status === 'present' || a.status === 'late').length }, perSubject, assignments: { total: assignments.length, completed: assignments.filter(a => a.completed).length, overdue: assignments.filter(a => !a.completed && a.dueAt < new Date()).length }, exams, study: { completedTasks: tasks.filter(t => t.completed).length, scheduledSessions: sessions.length, minutesScheduled: sessions.reduce((sum, s) => sum + (s.endsAt.getTime() - s.startsAt.getTime()) / 60000, 0) } });
+  res.json({ attendance: { total: eligible.length, present: eligible.filter(a => a.status === 'present' || a.status === 'late').length }, attendanceTarget: target, perSubject, assignments: { total: assignments.length, completed: assignments.filter(a => a.completed).length, overdue: assignments.filter(a => !a.completed && a.dueAt < new Date()).length }, exams, study: { completedTasks: tasks.filter(t => t.completed).length, scheduledSessions: sessions.length, minutesScheduled: sessions.reduce((sum, s) => sum + (s.endsAt.getTime() - s.startsAt.getTime()) / 60000, 0) } });
 }
 export async function listNotifications(req: Request, res: Response) { res.json(await db.notification.findMany({ where: { userId: uid(req) }, orderBy: [{ readAt: 'asc' }, { scheduledFor: 'desc' }], take: 100 })); }
 export async function markNotificationRead(req: Request, res: Response) { const changed = await db.notification.updateMany({ where: { id: String(req.params.id), userId: uid(req) }, data: { readAt: new Date() } }); if (!changed.count) throw new HttpError(404, 'Notification not found.'); res.json({ updated: true }); }
