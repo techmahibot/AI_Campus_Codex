@@ -43,7 +43,7 @@ The starting repository snapshot was a shallow clone at commit `513d6fb` (`docs:
 - Schedule proposals are limited to 31 days, use 30-minute start increments, and search between 08:00 and 22:00 in the requested timezone.
 - Reminders appear in the in-app inbox while the backend is running and are delivered to the owning user's open notification screen over authenticated Socket.IO; email and mobile/browser push are not implemented.
 - Google Calendar sync uploads local one-off events to the primary calendar after the user presses Sync. It does not import or mirror external edits, delete remote events, or sync timetable classes and study sessions.
-- `npm audit --omit=dev` still reports five high-severity issues in Prisma 6 CLI configuration dependencies and Zod 3; their available fixes are major upgrades that need a compatibility pass before public deployment.
+- Prisma 7, Zod 4, Express 4.22.3, and Vite 8.4.0 upgrades are in place. `npm audit` still reports Prisma 7.10.1's pinned `effect` 3.20.0 dependency; npm's suggested downgrade is incompatible with this Prisma 7 setup.
 - Authenticated Socket.IO delivers reminders only to the owning user's active notification screen; email and browser push remain out of scope.
 
 Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and a random `GOOGLE_TOKEN_ENCRYPTION_KEY` of at least 32 characters in `backend/.env`. The registered redirect URI must match exactly.
@@ -62,7 +62,7 @@ Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRE
 - [x] Complete a local browser walkthrough of onboarding, timetable, attendance, calendar, analytics, and notifications.
 - [x] Add production Docker Compose setup, deployment instructions, and GitHub Actions CI.
 - [ ] Configure Google credentials and validate OAuth/calendar upload with a live account.
-- [ ] Resolve the remaining Prisma/Zod major-version security advisories before public launch.
+- [ ] Recheck the Prisma CLI dependency advisory when Prisma publishes a patched config dependency.
 - [ ] Deploy to a hosting provider, configure domain/TLS/backups, and complete the public end-to-end walkthrough.
 
 The test suite (20 tests) and both workspace builds pass. Live Google OAuth and public deployment remain unverified because this workspace has no Google OAuth credentials or hosting target. See [`docs/INTEGRATION.md`](docs/INTEGRATION.md) and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the API contracts and setup steps.

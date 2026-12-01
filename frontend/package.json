@@ -17,6 +17,6 @@
     "@types/react": "*",
     "@types/react-dom": "*",
     "typescript": "5.9.3",
-    "vite": "8.0.10"
+    "vite": "^8.4.0"
   }
 }

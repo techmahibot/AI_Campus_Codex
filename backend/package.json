@@ -14,12 +14,15 @@
   "dependencies": {
     "@langchain/core": "^1.5.1",
     "@langchain/langgraph": "^1.7.5",
-    "@prisma/client": "6.19.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "bcryptjs": "2.4.3",
+    "dotenv": "^18.0.10",
     "express": "^4.22.3",
     "jsonwebtoken": "9.0.3",
+    "pg": "^8.23.1",
     "socket.io": "^4.8.4",
-    "zod": "3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -28,7 +31,7 @@
     "@types/express": "*",
     "@types/jsonwebtoken": "*",
     "@types/node": "*",
-    "prisma": "6.19.0",
+    "prisma": "^7.10.1",
     "socket.io-client": "^4.8.4",
     "typescript": "5.9.3"
   }

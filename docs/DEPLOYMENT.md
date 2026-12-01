@@ -40,6 +40,6 @@ The GitHub Actions workflow runs `npm ci`, generates Prisma Client, runs the bac
 - Configure a public domain, HTTPS, PostgreSQL persistence, backups, and production secrets on the hosting provider.
 - Run the browser walkthrough through the public HTTPS endpoint after deployment.
 
-## Dependency security follow-up
+## Dependency security status
 
-The current `npm audit --omit=dev` reports five high-severity advisories: Express was upgraded to 4.22.3, but remaining reports include Zod 3 and Prisma 6's CLI configuration dependencies. Prisma and Zod's available audited fixes are major-version upgrades, so they need a planned compatibility pass with schema generation, migration, API tests, and a fresh audit before exposing this service publicly.
+Express, Zod, and Vite were upgraded to patched releases, and Prisma Client/CLI were upgraded to Prisma 7 with the PostgreSQL driver adapter. `npm audit` still reports a high-severity issue in `effect` 3.20.0, which Prisma 7.10.1 pins through `@prisma/config`. npm's suggested fix downgrades Prisma to an incompatible major version, so this remains open until Prisma publishes an updated config dependency; recheck before public deployment.
