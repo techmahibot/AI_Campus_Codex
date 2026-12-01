@@ -50,7 +50,7 @@ try {
   }
   const backend = spawn(process.execPath, ['--experimental-strip-types', 'src/server.ts'], { cwd: new URL('../backend/', import.meta.url), stdio: 'inherit', env: config });
   children.push(backend);
-  const vite = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url))], { cwd: new URL('../frontend/', import.meta.url), stdio: 'inherit', env: config });
+  const vite = spawn(process.execPath, [fileURLToPath(new URL('../frontend/node_modules/vite/bin/vite.js', import.meta.url))], { cwd: new URL('../frontend/', import.meta.url), stdio: 'inherit', env: config });
   children.push(vite);
   for (const child of children) {
     child.once('error', error => { console.error(error.message); void cleanup(1); });
