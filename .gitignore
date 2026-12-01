@@ -17,3 +17,10 @@ coverage/
 
 # Operating system files
 .DS_Store
+
+# Persistent local development database
+.data/
+
+# Local browser-test output
+playwright-report/
+test-results/
