@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: campuspilot-ai-chavi-demo
+    runtime: docker
+    region: singapore
+    plan: free
+    branch: main
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: AI_PROVIDER
+        value: none
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: campuspilot-ai-demo-db
+          property: connectionString
+      - key: GOOGLE_TOKEN_ENCRYPTION_KEY
+        generateValue: true
+      - key: PUSH_SUBSCRIPTION_ENCRYPTION_KEY
+        generateValue: true
+
+databases:
+  - name: campuspilot-ai-demo-db
+    databaseName: campuspilot
+    user: campus
+    region: singapore
+    plan: free
