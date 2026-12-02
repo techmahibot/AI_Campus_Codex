@@ -27,7 +27,7 @@ For Gemini:
 ```dotenv
 AI_PROVIDER=gemini
 GEMINI_API_KEY=your-own-key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Use a model available to your Google account. Gemini needs an internet connection and an API key. It receives your prompt and your own academic data for contextual advice.

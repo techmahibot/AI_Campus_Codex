@@ -68,3 +68,9 @@ n8n handles the scheduled reminder workflow. Every hour it checks the deployed A
 **Is Google login required?** No. The application uses email/password login. Optional Google Calendar OAuth separately requests calendar access after a signed-in student connects it.
 
 **What should we submit?** Repository link, deployed application link, required n8n workflow JSON, setup documentation, and genuine screenshots or a demo recording. Describe only features that were actually verified.
+
+## Verified production AI test — 2 December 2026
+
+Production uses `AI_PROVIDER=gemini` and `GEMINI_MODEL=gemini-3.5-flash-lite`, with the API key saved only in Vercel's Production environment. The live assistant successfully answered “Explain the Pomodoro technique in three short points.” and labeled the response `CAMPUSPILOT · GEMINI`. The database health endpoint also returned `database: connected` and `ai: gemini`. A health label alone checks configuration; the successful assistant response verifies an actual provider call.
+
+The previous `gemini-2.5-flash` setting returned HTTP 404 for the new project, so the model was explicitly updated. Google documents the stable model at https://aistudio.google.com/docs/models/gemini-3.5-flash-lite. Free-tier quotas still apply; paid billing was not enabled during setup.
