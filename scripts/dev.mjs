@@ -3,7 +3,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { parseEnv } from 'node:util';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 process.chdir(root);
@@ -31,6 +31,9 @@ async function cleanup(code = 0) {
 process.on('SIGINT', () => void cleanup());
 process.on('SIGTERM', () => void cleanup());
 try {
+  // The generated Prisma client is ignored by Git, so it can be stale after
+  // pulling schema changes. Regenerate it before starting the API server.
+  execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'db:generate', '-w', 'backend'], { cwd: root, stdio: 'inherit' });
   if (config.DATABASE_URL?.includes('127.0.0.1:55432/')) {
     await mkdir(new URL('../.data', import.meta.url), { recursive: true });
     pg = await PGlite.create(fileURLToPath(new URL('../.data/postgres', import.meta.url)));
@@ -44,7 +47,9 @@ try {
         await pg.transaction(async tx => { await tx.exec(sql); await tx.query('INSERT INTO "_CampusLocalMigration" (name) VALUES ($1)', [name]); });
       }
     }
-    socket = new PGLiteSocketServer({ db: pg, host: '127.0.0.1', port: 55432, maxConnections: 3 });
+    // Analytics and the initial workspace load issue several queries at once.
+    // Keep this above Prisma's pool size so local requests do not get P1017.
+    socket = new PGLiteSocketServer({ db: pg, host: '127.0.0.1', port: 55432, maxConnections: 10 });
     await socket.start();
     console.log('Local development database ready (data persists in .data/).');
   }
