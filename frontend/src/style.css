@@ -108,100 +108,102 @@ small,
 .account-panel p,
 .chat-welcome p { color: #78635d; }
 
-/* Buttermilk, Pastel Blue, and Old Burgundy theme */
+/* Complete the reference palette across secondary views and interaction states. */
 :root {
-  color: #43302e;
-  background: #fff9e6;
-  --old-burgundy: #43302e;
-  --pastel-blue: #c1dbe8;
-  --buttermilk: #fff1b5;
-  --green: var(--old-burgundy);
-  --muted: #78635d;
-  --line: #eadfae;
-  --lime: var(--buttermilk);
+  --surface: #fffdf2;
+  --canvas: #fff9e6;
+  --text-secondary: #715b55;
+  --focus-ring: #7198aa;
 }
-body,
-.main { background: #fff9e6; color: var(--old-burgundy); }
-.sidebar { background: var(--buttermilk); border-right-color: var(--line); }
-.topbar { background: #fff9e6; color: #78635d; border-bottom-color: var(--line); }
-.topbar strong,
-.brand,
-.landing-screen .brand { color: var(--old-burgundy); }
-.brand-mark { background: var(--old-burgundy); color: var(--buttermilk); }
-.brand-ai { background: var(--pastel-blue); color: var(--old-burgundy); }
-nav button,
-.sidebar-bottom > button { color: #715b55; }
-nav button.active,
-.sidebar-bottom > button.active { background: var(--pastel-blue); color: var(--old-burgundy); }
-nav button:hover,
-.sidebar-bottom > button:hover { background: #f8e9ad; }
-nav button b { background: var(--pastel-blue); color: var(--old-burgundy); }
-.sidebar-note { background: #fff8d9; border-color: var(--line); }
-.primary { background: var(--old-burgundy); color: var(--buttermilk); }
-.primary:hover { background: #352523; }
-.secondary,
-.light-button { background: var(--pastel-blue); color: var(--old-burgundy); }
-.light-button:hover,
-.secondary:hover { background: #acd0e0; }
-.text-button { color: var(--old-burgundy); }
-.icon-button { color: #715b55; }
-.icon-button:hover { background: var(--pastel-blue); color: var(--old-burgundy); }
-.hero,
-.auth-story { background: var(--old-burgundy); color: #fff8dc; }
-.hero-kicker,
-.auth-story .eyebrow { color: var(--buttermilk); }
-.hero h2 em { color: var(--pastel-blue); }
-.hero p,
-.auth-story p { color: #eadfcf; }
-.orbit { border-color: #fff1b522; }
-.art-card-back { background: var(--pastel-blue); }
-.art-card-back > span,
-.art-progress > span { background: #8bb8cb; }
-.art-card-front { background: var(--buttermilk); }
-.art-spark,
-.art-card-front strong { color: var(--old-burgundy); }
-.art-row i { background: var(--pastel-blue); color: var(--old-burgundy); }
-.art-row > span,
-.art-progress { background: #e8d993; }
-.floating-dot { background: var(--pastel-blue); }
-.panel,
-.stat-card,
-.modal,
-.auth-screen,
-.progress-ring > div { background: #fffdf2; }
-input,
-textarea,
-select,
-.campus-form input,
-.campus-form select { background: #fffdf2; border-color: var(--line); color: var(--old-burgundy); }
-small,
-.page-heading p,
-.stat-card > div > span:first-child,
-.stat-card > small,
-.campus-row > div small,
-.campus-form > label,
-.campus-empty { color: #78635d; }
-.stat-icon.peach,
-.stat-icon.mint,
-.subject-icon.peach { background: var(--pastel-blue); color: var(--old-burgundy); }
-.stat-icon.lavender,
-.stat-icon.yellow,
-.subject-icon.lavender,
-.subject-icon.yellow { background: var(--buttermilk); color: var(--old-burgundy); }
-.badge { background: #fff1b5; color: var(--old-burgundy); }
-.badge.low,
-.badge.medium { background: var(--pastel-blue); color: var(--old-burgundy); }
+button:focus-visible,
+a:focus-visible { outline-color: var(--focus-ring); }
+input:focus,
+textarea:focus,
+select:focus { border-color: var(--focus-ring); box-shadow: 0 0 0 3px #c1dbe855; }
+.eyebrow,
+.nav-label,
+.page-heading .eyebrow,
+.panel-heading small,
+.card-description,
+.card-meta > span,
+.radar-row small,
+.task-row small,
+.planner > p,
+.planner label,
+.chat-note,
+.thinking,
+.chat-welcome p,
+.page-footer,
+.user-card small,
+.auth-form > p,
+.auth-switch,
+.campus-workspace .form-row label,
+.task-option small,
+.analytics-row > small { color: var(--text-secondary); }
+.crumb { color: #aa9284; }
+.new-tag,
+.tabs,
+.tabs button.selected,
+.prompt,
+.heading-icon,
+.spark-orbit,
+.message.user,
+.completion-button.done,
+.task-check.checked,
+.avatar { background: var(--pastel-blue); color: var(--old-burgundy); }
+.tabs button { color: var(--old-burgundy); }
+.tabs button.selected { background: var(--surface); }
+.search,
+.chat-input,
+.chat-input input,
+.prompt,
+.message.assistant,
 .empty-icon,
-.task-check.checked { background: var(--pastel-blue); color: var(--old-burgundy); }
-.task-check { border-color: var(--line); color: var(--old-burgundy); }
-.success { background: #eaf4f8; border-color: var(--pastel-blue); color: var(--old-burgundy); }
-.landing-screen { background: #fff9e6; color: var(--old-burgundy); }
-.landing-hero h1 em { color: #785b55; }
-.landing-hero > p,
-.landing-highlights,
-.landing-footer { color: #78635d; }
-.context-note,
-.context-note p,
-.context-note strong,
-.account-panel p,
-.chat-welcome p { color: #78635d; }
+.task-check,
+.campus-workspace .form-row input { background: var(--surface); color: var(--old-burgundy); border-color: var(--line); }
+.message.assistant { background: #fff5cf; }
+.message small,
+.subject-label,
+.completion-button,
+.proposal-task b,
+.context-note svg { color: var(--text-secondary); }
+.prompt:hover { background: #e8f1f5; }
+.message.user small { color: #4c636d; }
+.proposal-task,
+.radar-row,
+.task-row,
+.campus-row,
+.analytics-row,
+.academic-card footer,
+.chat-panel .panel-heading,
+.user-card,
+.account-panel hr { border-color: var(--line); }
+.online-dot,
+.note-line { background: var(--old-burgundy); }
+.art-card-back { background: #644b49; }
+.art-card-back > span { background: #82635f; }
+.art-progress > span { background: var(--old-burgundy); }
+.progress-ring > div { background: var(--surface); }
+.progress-panel p,
+.progress-panel p strong { color: var(--text-secondary); }
+.analytics-track { background: #eee0a6; }
+.analytics-track i { background: var(--old-burgundy); }
+.auth-story .brand { color: var(--buttermilk); }
+.auth-story .brand-mark { background: #644b49; color: var(--buttermilk); }
+.auth-story .brand-ai { background: var(--pastel-blue); color: var(--old-burgundy); }
+.auth-story > small { color: #ddcbb8; }
+.story-card { background: #fff1b509; border-color: #fff1b526; }
+.story-card p { color: #eadfcf; }
+.mini-icon { background: var(--pastel-blue); color: var(--old-burgundy); }
+.boot { color: var(--old-burgundy); }
+.modal-backdrop { background: #43302e66; }
+.badge.high,
+.badge.danger,
+.error { background: #fbe5dc; color: #8b402f; border-color: #e9b9a9; }
+.is-complete h3,
+.struck strong { color: #8b7b70; }
+.notice { color: var(--text-secondary); }
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--old-burgundy);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+}
