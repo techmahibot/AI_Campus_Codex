@@ -32,6 +32,7 @@ before(async () => {
   await pg.exec(await readFile(new URL('../prisma/migrations/20261202_google_calendar_sync/migration.sql', import.meta.url), 'utf8'));
   await pg.exec(await readFile(new URL('../prisma/migrations/20261203_browser_push/migration.sql', import.meta.url), 'utf8'));
   await pg.exec(await readFile(new URL('../prisma/migrations/20261204_study_rescheduling/migration.sql', import.meta.url), 'utf8'));
+  await pg.exec(await readFile(new URL('../prisma/migrations/20261205_profile_preferences/migration.sql', import.meta.url), 'utf8'));
   socket = new PGLiteSocketServer({ db: pg, host: '127.0.0.1', port: 55439, maxConnections: 3 });
   await socket.start();
   const { app } = await import('../src/app.ts');
@@ -331,4 +332,76 @@ test('Vercel HTTP server handles prefixed routes without opening its own listene
   } finally {
     await new Promise<void>(resolve => vercelIo.close(() => resolve()));
   }
+});
+
+
+test('profile preferences persist safely, reject invalid input and stay account scoped', async () => {
+  const defaults = await request('/profile');
+  assert.equal(defaults.status, 200);
+  assert.equal(defaults.data.dailyStudyMinutes, 120);
+  assert.equal(defaults.data.passwordHash, undefined);
+  assert.equal((await request('/profile', 'GET', undefined, '')).status, 401);
+  const data = { name: 'Mahi Updated', timezone: 'Asia/Kolkata', dailyStudyMinutes: 60, sessionMinutes: 30, studyStart: '18:00', studyEnd: '21:00', studyDays: [1, 3, 5] };
+  assert.equal((await request('/profile', 'PUT', { ...data, timezone: 'Invalid/Place' })).status, 400);
+  assert.equal((await request('/profile', 'PUT', { ...data, studyDays: [] })).status, 400);
+  assert.equal((await request('/profile', 'PUT', { ...data, studyStart: '23:00' })).status, 400);
+  assert.equal((await request('/profile', 'PUT', { ...data, sessionMinutes: 90 })).status, 400);
+  assert.equal((await request('/profile', 'PUT', { ...data, email: 'changed@example.com' })).status, 400);
+  assert.equal((await request('/profile', 'PUT', { ...data, userId: 'another-user' })).status, 400);
+  const saved = await request('/profile', 'PUT', data);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.name, data.name);
+  assert.deepEqual((await request('/profile')).data.studyDays, [1, 3, 5]);
+  assert.equal((await request('/auth/me')).data.name, data.name);
+  assert.equal((await request('/profile', 'GET', undefined, chavi)).data.name, 'Chavi Makana');
+  assert.equal((await request('/profile', 'GET', undefined, chavi)).data.dailyStudyMinutes, 120);
+});
+
+test('task plans and schedules honor saved budget, days, hours and session length', async () => {
+  const profile = (await request('/profile')).data;
+  const dueAt = new Date(Date.now() + 12 * 86400000).toISOString();
+  const assignment = await request('/assignments', 'POST', { title: 'Preference planning check', subject: 'Preferences', dueAt, estimatedMinutes: 120 });
+  assert.equal(assignment.status, 201);
+  const proposed = await request('/plans', 'POST', {});
+  assert.equal(proposed.status, 201);
+  assert.equal(proposed.data.tasks.reduce((n: number, t: { minutes: number }) => n + t.minutes, 0), 60);
+  assert.ok(proposed.data.tasks.every((t: { minutes: number }) => t.minutes <= 30));
+  const saved = await request(`/plans/${proposed.data.id}/confirm`, 'POST');
+  assert.equal(saved.status, 200);
+  const schedule = await request('/study-plans/proposals', 'POST', { taskIds: saved.data.tasks.map((t: { id: string }) => t.id), windowStart: new Date(Date.now() + 86400000).toISOString(), windowEnd: new Date(Date.now() + 10 * 86400000).toISOString(), timezone: profile.timezone });
+  assert.equal(schedule.status, 201);
+  assert.ok(schedule.data.sessions.length > 0);
+  for (const session of schedule.data.sessions) {
+    const start = new Date(session.startsAt), end = new Date(session.endsAt);
+    const weekday = new Intl.DateTimeFormat('en', { timeZone: profile.timezone, weekday: 'short' }).format(start);
+    assert.ok(['Mon', 'Wed', 'Fri'].includes(weekday));
+    const clock = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: profile.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+    assert.ok(clock(start) >= '18:00' && clock(end) <= '21:00');
+    assert.ok((end.getTime() - start.getTime()) / 60000 <= 30);
+  }
+  const { name, timezone, dailyStudyMinutes, sessionMinutes, studyDays } = profile;
+  assert.equal((await request('/profile', 'PUT', { name, timezone, dailyStudyMinutes, sessionMinutes, studyDays, studyStart: '08:00', studyEnd: '09:00' })).status, 200);
+  assert.equal((await request(`/study-plans/${schedule.data.id}/confirm`, 'POST')).status, 409);
+});
+
+
+test('Google connection reports readiness and creates an account-scoped OAuth URL without exposing credentials', async () => {
+  const status = await request('/integrations/google/status');
+  assert.equal(status.status, 200);
+  assert.equal(status.data.configured, true);
+  assert.equal(status.data.connected, false);
+  assert.equal(status.data.accessTokenEncrypted, undefined);
+  const connected = await request('/integrations/google/connect', 'POST');
+  assert.equal(connected.status, 200);
+  const url = new URL(connected.data.url);
+  assert.equal(url.origin, 'https://accounts.google.com');
+  assert.equal(url.searchParams.get('client_id'), 'google-test-client');
+  assert.equal(url.searchParams.get('client_secret'), null);
+  assert.equal(url.searchParams.get('access_type'), 'offline');
+  assert.match(url.searchParams.get('scope') ?? '', /calendar.events/);
+  const callback = await fetch(`${base}/integrations/google/callback?error=access_denied`, { redirect: 'manual' });
+  assert.equal(callback.status, 302);
+  const destination = new URL(callback.headers.get('location')!);
+  assert.equal(destination.searchParams.get('page'), 'Calendar');
+  assert.equal(destination.searchParams.get('google_calendar'), 'error');
 });

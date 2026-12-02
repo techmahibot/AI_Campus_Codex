@@ -1,4 +1,5 @@
 export type User = { id: string; name: string; email: string; timezone: string; onboardingCompleted: boolean };
+export type Profile = User & { dailyStudyMinutes: number; sessionMinutes: number; studyStart: string; studyEnd: string; studyDays: number[] };
 export type Assignment = { id: string; title: string; subject: string; description: string; dueAt: string; estimatedMinutes: number; priority: 'low' | 'medium' | 'high'; completed: boolean };
 export type Exam = { id: string; title: string; subject: string; syllabus: string; startsAt: string; preparationMinutes: number };
 export type Task = { id: string; title: string; subject: string; dueAt: string; minutes: number; completed: boolean };

@@ -12,10 +12,11 @@ const key = () => {
 };
 const encrypt = (plain: string) => { const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key(), iv), data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]); return `${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${data.toString('base64url')}`; };
 const decrypt = (sealed: string) => { const [iv, tag, data] = sealed.split('.'), decipher = createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64url')); decipher.setAuthTag(Buffer.from(tag, 'base64url')); return Buffer.concat([decipher.update(Buffer.from(data, 'base64url')), decipher.final()]).toString('utf8'); };
-function requireGoogle() { if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, 'Google Calendar is not configured. Add the OAuth client ID and secret to backend/.env.'); }
+function requireGoogle() { if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, 'Google Calendar is awaiting setup by the workspace administrator. Please try again after setup is complete.'); }
 export async function status(req: Request, res: Response) {
   const account = await db.integrationAccount.findUnique({ where: { userId_provider: { userId: req.userId!, provider: 'google_calendar' } }, select: { externalAccountId: true, scopes: true, createdAt: true } });
-  res.json({ connected: !!account, email: account?.externalAccountId ?? null, scopes: account?.scopes ?? '' });
+  const configured = !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_TOKEN_ENCRYPTION_KEY.length >= 32);
+  res.json({ configured, connected: !!account, email: account?.externalAccountId ?? null, scopes: account?.scopes ?? '' });
 }
 export async function connect(req: Request, res: Response) {
   requireGoogle(); key();
@@ -29,6 +30,7 @@ export async function connect(req: Request, res: Response) {
 export async function callback(req: Request, res: Response) {
   const code = typeof req.query.code === 'string' ? req.query.code : '', state = typeof req.query.state === 'string' ? req.query.state : '';
   const returnTo = new URL(env.WEB_ORIGIN);
+  returnTo.searchParams.set('page', 'Calendar');
   try {
     requireGoogle(); key();
     if (!code || !state) throw new Error('missing_callback_parameters');

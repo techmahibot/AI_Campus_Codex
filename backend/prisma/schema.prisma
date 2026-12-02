@@ -14,6 +14,11 @@ model User {
   passwordHash String
   timezone String @default("UTC")
   onboardingCompleted Boolean @default(false)
+  dailyStudyMinutes Int @default(120)
+  sessionMinutes Int @default(45)
+  studyStart String @default("08:00")
+  studyEnd String @default("22:00")
+  studyDays Int[] @default([0, 1, 2, 3, 4, 5, 6])
   createdAt DateTime @default(now())
   refreshTokens RefreshToken[]
   assignments Assignment[]
