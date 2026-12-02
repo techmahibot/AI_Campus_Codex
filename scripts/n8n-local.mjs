@@ -25,7 +25,7 @@ if (action === 'install') {
 }
 if (!existsSync(cli) || !existsSync(node)) throw new Error('Run npm run n8n:install first.');
 mkdirSync(path.join(base, 'user'), { recursive: true });
-const n8nEnv = { ...env, PATH: `${path.dirname(node)}${path.delimiter}${env.PATH || ''}`, N8N_USER_FOLDER: path.join(base, 'user'), N8N_HOST: 'localhost', N8N_LISTEN_ADDRESS: '127.0.0.1', N8N_PORT: '5678', N8N_PROTOCOL: 'http', N8N_EDITOR_BASE_URL: 'http://localhost:5678', GENERIC_TIMEZONE: 'Asia/Kolkata', TZ: 'Asia/Kolkata', N8N_DIAGNOSTICS_ENABLED: 'false', N8N_PERSONALIZATION_ENABLED: 'false' };
+const n8nEnv = { ...env, PATH: `${path.dirname(node)}${path.delimiter}${env.PATH || ''}`, N8N_USER_FOLDER: path.join(base, 'user'), N8N_HOST: 'localhost', N8N_LISTEN_ADDRESS: '127.0.0.1', N8N_PORT: '5678', N8N_PROTOCOL: 'http', N8N_EDITOR_BASE_URL: 'http://localhost:5678', GENERIC_TIMEZONE: 'Asia/Kolkata', TZ: 'Asia/Kolkata', N8N_DIAGNOSTICS_ENABLED: 'false', N8N_PERSONALIZATION_ENABLED: 'false', N8N_INSTANCE_AI_ENABLED: 'false', N8N_VERSION_NOTIFICATIONS_ENABLED: 'false' };
 const workflow = path.join(root, 'n8n', 'workflows', 'campuspilot-reminders.json');
 const commands = {
   import: ['import:workflow', `--input=${workflow}`],

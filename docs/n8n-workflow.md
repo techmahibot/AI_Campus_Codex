@@ -15,7 +15,7 @@ npm run n8n:install
 npm run n8n:start
 ```
 
-The separate installation pins n8n 2.49.9 and Node 24.13.0. It does not add n8n to the frontend/backend dependency tree or Vercel function bundle. Local n8n listens on `127.0.0.1:5678`; open `http://localhost:5678`. Complete the owner account setup yourself. Runtime dependencies, encrypted credentials, n8n's database, and its generated encryption key persist under `.data/n8n/`, which is excluded from git. Keep that directory private and back it up if needed. `CAMPUSPILOT_N8N_HOME` can override this base directory.
+The separate installation pins n8n 2.49.9 and Node 24.13.0. It does not add n8n to the frontend/backend dependency tree or Vercel function bundle. The optional n8n Assistant and automatic version checks are disabled for this local reminder runner, so they do not require additional external services. Local n8n listens on `127.0.0.1:5678`; open `http://localhost:5678`. Complete the owner account setup yourself. Runtime dependencies, encrypted credentials, n8n's database, and its generated encryption key persist under `.data/n8n/`, which is excluded from git. Keep that directory private and back it up if needed. `CAMPUSPILOT_N8N_HOME` can override this base directory.
 
 ## Import and configure
 
@@ -43,3 +43,7 @@ Success: `{ "ok": true, "source": "n8n", "created": 2, "skipped": 3, "executedAt
 Wrong or absent secret: 401. Wrong method: 405. Database/job error: 500; n8n retries up to three attempts. Requests cannot specify another user's ID or arbitrary actions. Repeated runs are safe through backend deduplication.
 
 Official references: https://docs.n8n.io/workflows/export-import/ and https://docs.n8n.io/integrations/builtin/credentials/httprequest/
+
+## Verified demo run — 2 December 2026
+
+The workflow imported into local n8n 2.49.9 and completed a live manual execution against the Vercel production endpoints. All executable nodes succeeded; the endpoint returned `ok: true`, `source: n8n`, `created: 0`, and `skipped: 0` because no academic records were due inside the reminder window at that moment. The local workflow was then published for hourly execution. Backend tests separately verify actual reminder creation and repeat-run deduplication. The committed JSON was exported from that working instance, with personal sharing metadata removed and the private credential reference replaced by a portable placeholder; the submission copy remains inactive on import.
