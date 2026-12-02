@@ -53,9 +53,17 @@ export function ChaviWorkspace({ page, tasks, reload }: { page: Page; tasks: Tas
   useEffect(() => {
     if (page !== 'Notifications') return;
     const token = currentAccessToken(); if (!token) return;
-    const socket = io({ auth: { token } });
+    const socket = io({ path: import.meta.env.VITE_SOCKET_PATH || '/socket.io', transports: ['websocket'], auth: callback => callback({ token: currentAccessToken() }) });
+    let active = true;
+    const refreshNotifications = async () => {
+      try { const items = await api<Notice[]>('/notifications'); if (active) setNotifications(items); }
+      catch { /* Keep the current list during transient reconnects; normal page loads show errors. */ }
+    };
+    socket.on('connect', () => void refreshNotifications());
+    // Notifications persist in PostgreSQL. Reconcile across serverless instances and reconnects.
+    const timer = window.setInterval(() => void refreshNotifications(), 30000);
     socket.on('notification', (notice: Notice) => setNotifications(current => [notice, ...current.filter(item => item.id !== notice.id)]));
-    return () => { socket.disconnect(); };
+    return () => { active = false; window.clearInterval(timer); socket.disconnect(); };
   }, [page]);
   async function submit(event: FormEvent<HTMLFormElement>, work: (form: FormData) => Promise<unknown>) {
     event.preventDefault(); const element = event.currentTarget, form = new FormData(element); setBusy(true); setMessage('');

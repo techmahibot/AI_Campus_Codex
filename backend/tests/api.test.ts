@@ -315,3 +315,20 @@ test('refresh rotates token; old cookie and logged-out cookie cannot be reused',
   assert.equal((await request('/auth/logout', 'POST', undefined, '', refreshToken)).status, 204);
   assert.equal((await request('/auth/refresh', 'POST', undefined, '', refreshToken)).status, 401);
 });
+
+test('Vercel HTTP server handles prefixed routes without opening its own listener', async () => {
+  const { default: vercelServer, io: vercelIo } = await import('../../api/server.ts');
+  await new Promise<void>(resolve => vercelServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = vercelServer.address();
+    assert.ok(address && typeof address !== 'string');
+    const origin = `http://127.0.0.1:${address.port}`;
+    const health = await fetch(`${origin}/api/server/api/health`);
+    assert.equal(health.status, 200);
+    assert.equal((await health.json()).database, 'connected');
+    const unauthorized = await fetch(`${origin}/api/server/api/v1/auth/me`);
+    assert.equal(unauthorized.status, 401);
+  } finally {
+    await new Promise<void>(resolve => vercelIo.close(() => resolve()));
+  }
+});
