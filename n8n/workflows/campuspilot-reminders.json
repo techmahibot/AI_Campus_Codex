@@ -10,7 +10,7 @@
       "typeVersion": 1,
       "position": [
         -560,
-        120
+        128
       ]
     },
     {
@@ -18,8 +18,7 @@
         "rule": {
           "interval": [
             {
-              "field": "hours",
-              "hoursInterval": 1
+              "field": "hours"
             }
           ]
         }
@@ -30,19 +29,19 @@
       "typeVersion": 1.2,
       "position": [
         -560,
-        -100
+        -96
       ]
     },
     {
       "parameters": {
         "url": "https://ai-campus-codex.vercel.app/api/health",
         "options": {
-          "timeout": 55000,
           "response": {
             "response": {
               "responseFormat": "json"
             }
-          }
+          },
+          "timeout": 55000
         }
       },
       "id": "32ef5c18-4c70-4d66-bac0-b3971aa0959a",
@@ -50,7 +49,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -280,
+        -272,
         0
       ],
       "retryOnFail": true,
@@ -64,12 +63,12 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 55000,
           "response": {
             "response": {
               "responseFormat": "json"
             }
-          }
+          },
+          "timeout": 55000
         }
       },
       "id": "d8373206-88e5-46a9-b711-6d23ec9b8288",
@@ -77,18 +76,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -20,
+        -16,
         0
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "httpHeaderAuth": {
           "id": "campuspilot-reminder-auth",
           "name": "CampusPilot reminders (private)"
         }
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      }
     },
     {
       "parameters": {
@@ -133,7 +132,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        260,
+        256,
         0
       ]
     },
@@ -199,14 +198,15 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "timezone": "Asia/Kolkata",
     "saveDataErrorExecution": "all",
     "saveDataSuccessExecution": "all",
-    "executionTimeout": 300
+    "executionTimeout": 300,
+    "binaryMode": "separate"
   },
+  "active": false,
   "pinData": {},
   "tags": []
 }
