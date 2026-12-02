@@ -1,0 +1,27 @@
+{
+  "name": "campuspilot-ai",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build --workspaces",
+    "test": "npm run test -w backend",
+    "db:generate": "npm run db:generate -w backend",
+    "db:push": "npm run db:push -w backend",
+    "dev": "node scripts/dev.mjs",
+    "setup": "npm run db:generate",
+    "build:vercel": "node scripts/build-vercel.mjs",
+    "n8n:install": "node scripts/n8n-local.mjs install",
+    "n8n:start": "node scripts/n8n-local.mjs start",
+    "n8n:import": "node scripts/n8n-local.mjs import",
+    "n8n:export": "node scripts/n8n-local.mjs export"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}
