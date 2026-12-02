@@ -41,7 +41,7 @@ The starting repository snapshot was a shallow clone at commit `513d6fb` (`docs:
 
 - The timetable is a recurring weekly schedule maintained by the user; there is no institutional schedule import.
 - Attendance must be entered by the user; there is no campus attendance feed.
-- Schedule proposals are limited to 31 days, use 30-minute start increments, and search between 08:00 and 22:00 in the requested timezone.
+- Schedule proposals are limited to 31 days. Account preferences persist the study days, hours, daily budget, and maximum session length; scheduling uses 15-minute start increments in the requested timezone.
 - Reminders appear in the in-app inbox while the backend is running and are delivered over authenticated Socket.IO. Browser push needs VAPID keys and per-browser opt-in; email reminders are not implemented.
 - Google Calendar sync mirrors one-off events between the app and the primary calendar after the user presses Sync. It does not sync timetable classes or study sessions. Local OAuth was connected and validated with a test account; the first sync imported 464 events and a later sync found no changes. The Google OAuth app remains in testing mode, so only listed test users can connect until publishing/verification is completed.
 - Prisma 7, Zod 4, Express 4.22.3, and Vite 8.4.0 upgrades are in place. `npm audit` still reports Prisma 7.10.1's pinned `effect` 3.20.0 dependency; npm's suggested downgrade is incompatible with this Prisma 7 setup.

@@ -283,3 +283,20 @@ input:-webkit-autofill {
   .profile-copy strong { font-size: 10px; }
   .topbar { padding-right: 12px; }
 }
+
+/* Account preferences follow the workspace palette and remain usable on small screens. */
+.settings-panel { max-width: 860px; }
+.settings-panel > p { color: var(--muted); line-height: 1.6; }
+.settings-form { display: grid; gap: 24px; margin-top: 24px; }
+.settings-form fieldset { display: grid; gap: 18px; min-width: 0; border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+.settings-form legend { font-weight: 700; padding: 0 8px; }
+.settings-form label { display: grid; gap: 8px; }
+.settings-form input { width: 100%; box-sizing: border-box; }
+.settings-form input[readonly] { opacity: .7; }
+.settings-form small { color: var(--muted); line-height: 1.5; }
+.settings-label { font-weight: 600; }
+.study-days { display: flex; flex-wrap: wrap; gap: 12px 18px; }
+.study-days label { display: flex; align-items: center; gap: 8px; }
+.study-days input { width: 18px; height: 18px; accent-color: #43302e; }
+.settings-success { padding: 14px; border-radius: 12px; background: #c1dbe8; color: #43302e; }
+@media (max-width: 600px) { .settings-form fieldset { padding: 16px; } .settings-form .form-row { grid-template-columns: 1fr; } }

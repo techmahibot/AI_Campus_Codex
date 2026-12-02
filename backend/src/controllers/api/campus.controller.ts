@@ -9,14 +9,14 @@ import { attendanceEligibility } from '../../algorithms/attendance.ts';
 const uid = (req: Request) => req.userId!;
 const onboardingInput = z.object({ timezone: z.string().trim().min(1).max(80), subjects: z.array(z.string().trim().min(1).max(120)).max(12) }).strict().refine(v => new Set(v.subjects.map(s => s.toLowerCase())).size === v.subjects.length, { message: 'Subject names must be unique.' });
 const minutes = (value: string) => { const [h, m] = value.split(':').map(Number); return h * 60 + m; };
-const dateParts = (date: Date, timezone: string) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(date).map(p => [p.type, p.value]));
+const dateParts = (date: Date, timezone: string) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(p => [p.type, p.value]));
 function localToUtc(day: string, clock: string, timezone: string) {
   const [year, month, date] = day.split('-').map(Number), [hour, minute] = clock.split(':').map(Number);
   const target = Date.UTC(year, month - 1, date, hour, minute);
   let guess = target;
   for (let i = 0; i < 3; i++) {
     const parts = dateParts(new Date(guess), timezone);
-    const rendered = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), hour, minute);
+    const rendered = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute));
     const desired = Date.UTC(year, month - 1, date, hour, minute);
     guess += desired - rendered;
   }
@@ -96,6 +96,7 @@ export async function proposeSchedule(req: Request, res: Response) {
   const input = scheduleInput.parse(req.body), start = new Date(input.windowStart), end = new Date(input.windowEnd);
   try { new Intl.DateTimeFormat('en', { timeZone: input.timezone }).format(new Date()); } catch { throw new HttpError(400, 'Choose a valid IANA timezone.'); }
   if (end.getTime() - start.getTime() > 31 * 86400000) throw new HttpError(400, 'Choose a scheduling window of 31 days or less.');
+  const preferences = await db.user.findUniqueOrThrow({ where: { id: uid(req) } });
   const replacedPlan = input.replacementForId ? await db.studyPlan.findFirst({ where: { id: input.replacementForId, userId: uid(req), status: 'confirmed' }, include: { sessions: true } }) : null;
   if (input.replacementForId && !replacedPlan) throw new HttpError(404, 'Confirmed study plan not found.');
   const taskIds = replacedPlan ? [...new Set(replacedPlan.sessions.flatMap(s => s.taskId ? [s.taskId] : []))] : input.taskIds ?? [];
@@ -105,11 +106,13 @@ export async function proposeSchedule(req: Request, res: Response) {
   const [events, classes, sessions] = await Promise.all([
     db.calendarEvent.findMany({ where: { userId: uid(req), startsAt: { lt: end }, endsAt: { gt: start } } }),
     db.timetable.findMany({ where: { userId: uid(req), effectiveFrom: { lt: end }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: start } }] }, include: { subject: true } }),
-    db.studySession.findMany({ where: { plan: { userId: uid(req), status: 'confirmed', ...(replacedPlan ? { id: { not: replacedPlan.id } } : {}) }, startsAt: { lt: end }, endsAt: { gt: start } } }),
+    db.studySession.findMany({ where: { plan: { userId: uid(req), status: 'confirmed', ...(replacedPlan ? { id: { not: replacedPlan.id } } : {}) }, startsAt: { lt: new Date(end.getTime() + 86400000) }, endsAt: { gt: new Date(start.getTime() - 86400000) } } }),
   ]);
   const busy: { startsAt: Date; endsAt: Date }[] = [...events, ...sessions];
   const dayKeys = new Set<string>();
   for (let cursor = new Date(start); cursor < end; cursor = new Date(cursor.getTime() + 6 * 3600000)) { const p = dateParts(cursor, input.timezone); dayKeys.add(`${p.year}-${p.month}-${p.day}`); }
+  const lastDay = dateParts(new Date(end.getTime() - 1), input.timezone);
+  dayKeys.add(`${lastDay.year}-${lastDay.month}-${lastDay.day}`);
   for (const day of dayKeys) {
     const noon = localToUtc(day, '12:00', input.timezone), weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(dateParts(noon, input.timezone).weekday);
     for (const c of classes.filter(c => c.weekday === weekday && c.effectiveFrom <= localToUtc(day, '23:59', input.timezone) && (!c.effectiveTo || c.effectiveTo >= localToUtc(day, '00:00', input.timezone)))) {
@@ -119,22 +122,33 @@ export async function proposeSchedule(req: Request, res: Response) {
   }
   busy.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const sessionsProposed: { taskId: string; title: string; startsAt: Date; endsAt: Date }[] = [];
+  const dailyUsed = new Map<string, number>();
+  for (const session of sessions) {
+    const p = dateParts(session.startsAt, input.timezone), day = `${p.year}-${p.month}-${p.day}`;
+    dailyUsed.set(day, (dailyUsed.get(day) ?? 0) + (session.endsAt.getTime() - session.startsAt.getTime()) / 60000);
+  }
   for (const task of tasks) {
     let remaining = task.minutes;
     for (const day of dayKeys) {
-      for (let slot = 8 * 60; slot < 22 * 60 && remaining > 0; slot += 30) {
-        const chunk = Math.min(90, remaining), clock = `${String(Math.floor(slot / 60)).padStart(2, '0')}:${String(slot % 60).padStart(2, '0')}`;
+      const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(dateParts(localToUtc(day, '12:00', input.timezone), input.timezone).weekday);
+      if (!preferences.studyDays.includes(weekday)) continue;
+      for (let slot = minutes(preferences.studyStart); slot < minutes(preferences.studyEnd) && remaining > 0; slot += 15) {
+        const leftToday = preferences.dailyStudyMinutes - (dailyUsed.get(day) ?? 0);
+        if (leftToday < 15) break;
+        const chunk = Math.min(preferences.sessionMinutes, remaining, leftToday, minutes(preferences.studyEnd) - slot), clock = `${String(Math.floor(slot / 60)).padStart(2, '0')}:${String(slot % 60).padStart(2, '0')}`;
+        if (chunk < 15) continue;
         const s = localToUtc(day, clock, input.timezone), e = new Date(s.getTime() + chunk * 60000);
-        if (s < start || e > end || s < new Date() || e > task.dueAt || e > localToUtc(day, '22:00', input.timezone)) continue;
+        if (s < start || e > end || s < new Date() || e > task.dueAt || e > localToUtc(day, preferences.studyEnd, input.timezone)) continue;
         if (busy.some(b => overlaps({ startsAt: s, endsAt: e }, b))) continue;
         sessionsProposed.push({ taskId: task.id, title: task.title, startsAt: s, endsAt: e }); busy.push({ startsAt: s, endsAt: e }); remaining -= chunk;
-        slot += Math.ceil(chunk / 30) * 30 - 30;
+        dailyUsed.set(day, (dailyUsed.get(day) ?? 0) + chunk);
+        slot += Math.ceil(chunk / 15) * 15 - 15;
       }
       if (!remaining) break;
     }
     if (remaining) {
       const discarded = sessionsProposed.filter(s => s.taskId === task.id);
-      for (const s of discarded) { const i = busy.findIndex(b => b.startsAt.getTime() === s.startsAt.getTime() && b.endsAt.getTime() === s.endsAt.getTime()); if (i >= 0) busy.splice(i, 1); }
+      for (const s of discarded) { const p = dateParts(s.startsAt, input.timezone), day = `${p.year}-${p.month}-${p.day}`; dailyUsed.set(day, (dailyUsed.get(day) ?? 0) - (s.endsAt.getTime() - s.startsAt.getTime()) / 60000); const i = busy.findIndex(b => b.startsAt.getTime() === s.startsAt.getTime() && b.endsAt.getTime() === s.endsAt.getTime()); if (i >= 0) busy.splice(i, 1); }
       for (let i = sessionsProposed.length - 1; i >= 0; i--) if (sessionsProposed[i].taskId === task.id) sessionsProposed.splice(i, 1);
     }
   }
@@ -155,10 +169,18 @@ export async function confirmSchedule(req: Request, res: Response) {
     ]);
     for (let i = 0; i < plan.sessions.length; i++) for (let j = i + 1; j < plan.sessions.length; j++) if (overlaps(plan.sessions[i], plan.sessions[j])) throw new HttpError(409, 'Proposed study sessions overlap.');
     if (plan.sessions.some(s => events.some(e => overlaps(s, e)) || otherSessions.some(e => overlaps(s, e)))) throw new HttpError(409, 'Your calendar changed and this proposal now conflicts. Please make a new proposal.');
+    const preferences = await tx.user.findUniqueOrThrow({ where: { id: uid(req) } });
+    const dailyUsed = new Map<string, number>();
+    for (const s of [...otherSessions, ...plan.sessions]) {
+      const p = dateParts(s.startsAt, plan.timezone), day = `${p.year}-${p.month}-${p.day}`;
+      dailyUsed.set(day, (dailyUsed.get(day) ?? 0) + (s.endsAt.getTime() - s.startsAt.getTime()) / 60000);
+    }
     const tasks = taskIds.length ? await tx.task.findMany({ where: { id: { in: taskIds }, userId: uid(req), completed: false } }) : [];
     if (tasks.length !== taskIds.length || plan.sessions.some(s => s.taskId && s.endsAt > tasks.find(t => t.id === s.taskId)!.dueAt)) throw new HttpError(409, 'A task in this proposal is no longer available before its deadline. Please make a new proposal.');
     for (const s of plan.sessions) {
       const p = dateParts(s.startsAt, plan.timezone), weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), startClock = new Intl.DateTimeFormat('en-GB', { timeZone: plan.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(s.startsAt), endClock = new Intl.DateTimeFormat('en-GB', { timeZone: plan.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(s.endsAt), localDayStart = localToUtc(`${p.year}-${p.month}-${p.day}`, '00:00', plan.timezone), localDayEnd = localToUtc(`${p.year}-${p.month}-${p.day}`, '23:59', plan.timezone);
+      const day = `${p.year}-${p.month}-${p.day}`;
+      if (s.startsAt < new Date() || !preferences.studyDays.includes(weekday) || startClock < preferences.studyStart || endClock > preferences.studyEnd || (s.endsAt.getTime() - s.startsAt.getTime()) / 60000 > preferences.sessionMinutes || (dailyUsed.get(day) ?? 0) > preferences.dailyStudyMinutes) throw new HttpError(409, 'Your study preferences or available time changed. Please make a new proposal.');
       if (classes.some(c => c.weekday === weekday && c.effectiveFrom <= localDayEnd && (!c.effectiveTo || c.effectiveTo >= localDayStart) && minutes(c.startsAt) < minutes(endClock) && minutes(c.endsAt) > minutes(startClock))) throw new HttpError(409, 'Your timetable changed and this proposal now conflicts. Please make a new proposal.');
     }
     if (plan.replacementForId) {

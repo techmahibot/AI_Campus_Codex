@@ -8,4 +8,4 @@ export const examInput = z.object({ title, subject, syllabus: z.string().trim().
 export const examUpdate = examInput.partial().strict();
 export const taskUpdate = z.object({ completed: z.boolean() }).strict();
 export const chatInput = z.object({ message: z.string().trim().min(1).max(3000) }).strict();
-export const planInput = z.object({ availableMinutes: z.number().int().min(30).max(480).default(120) }).strict();
+export const planInput = z.object({ availableMinutes: z.number().int().min(30).max(480).optional() }).strict();
