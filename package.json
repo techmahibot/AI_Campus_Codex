@@ -15,7 +15,11 @@
     "db:push": "npm run db:push -w backend",
     "dev": "node scripts/dev.mjs",
     "setup": "npm run db:generate",
-    "build:vercel": "node scripts/build-vercel.mjs"
+    "build:vercel": "node scripts/build-vercel.mjs",
+    "n8n:install": "node scripts/n8n-local.mjs install",
+    "n8n:start": "node scripts/n8n-local.mjs start",
+    "n8n:import": "node scripts/n8n-local.mjs import",
+    "n8n:export": "node scripts/n8n-local.mjs export"
   },
   "engines": {
     "node": ">=22.18.0"

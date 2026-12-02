@@ -405,3 +405,33 @@ test('Google connection reports readiness and creates an account-scoped OAuth UR
   assert.equal(destination.searchParams.get('page'), 'Calendar');
   assert.equal(destination.searchParams.get('google_calendar'), 'error');
 });
+
+
+test('n8n automation requires its own secret and POST; repeated runs deduplicate reminders', async () => {
+  const url = `${new URL(base).origin}/api/automations/n8n/reminders`;
+  const secret = 'n8n-dedicated-reminder-test-secret-at-least-32-characters';
+  process.env.N8N_REMINDER_SECRET = secret;
+  assert.equal((await fetch(url, { method: 'POST' })).status, 401);
+  assert.equal((await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${mahi}` } })).status, 401);
+  assert.equal((await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer incorrect' } })).status, 401);
+  const get = await fetch(url, { headers: { Authorization: `Bearer ${secret}` } });
+  assert.equal(get.status, 405);
+  assert.equal(get.headers.get('allow'), 'POST');
+  const userId = (await request('/auth/me')).data.id;
+  const assignment = await database.assignment.create({ data: { userId, title: 'n8n reminder integration check', subject: 'Automation', dueAt: new Date(Date.now() + 3600000), estimatedMinutes: 30, priority: 'high' } });
+  const run = async () => {
+    const response = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${secret}` } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return response.json();
+  };
+  const first = await run();
+  assert.equal(first.ok, true); assert.equal(first.source, 'n8n');
+  assert.ok(first.created >= 1);
+  assert.equal(first.userId, undefined);
+  const second = await run();
+  assert.equal(second.created, 0); assert.ok(second.skipped >= 1);
+  assert.equal(await database.notification.count({ where: { userId, dedupeKey: `assignment:${assignment.id}` } }), 1);
+  delete process.env.N8N_REMINDER_SECRET;
+  assert.equal((await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${secret}` } })).status, 401);
+});

@@ -148,3 +148,7 @@ The local launcher binds to loopback. The production Docker setup serves the fro
 The repository now includes a same-origin Docker production setup and CI workflow. Follow [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) to configure a host, TLS, PostgreSQL persistence, backups, and external provider credentials.
 
 Do not commit `.env`, `.data/`, `node_modules/` or API keys. The single-process rate limiter must be replaced with a shared store before running multiple backend instances.
+
+## Required n8n automation
+
+The project includes a scheduled n8n reminder workflow alongside its LangGraph AI workflow. Import [`n8n/workflows/campuspilot-reminders.json`](n8n/workflows/campuspilot-reminders.json) into n8n and follow [`docs/n8n-workflow.md`](docs/n8n-workflow.md). It checks backend health, generates deadline reminders through a dedicated authenticated endpoint, and records execution counts. Use `npm run n8n:install`, then `npm run n8n:start` for the local demo. Configure the private credential and publish/activate the workflow before relying on its schedule. Local n8n must remain running; Vercel's daily cron provides a fallback.

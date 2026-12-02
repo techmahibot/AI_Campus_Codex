@@ -10,9 +10,16 @@
     },
     "api/reminders.ts": {
       "maxDuration": 60
+    },
+    "api/n8n-reminders.ts": {
+      "maxDuration": 60
     }
   },
   "routes": [
+    {
+      "src": "/api/automations/n8n/reminders/?",
+      "dest": "/api/n8n-reminders"
+    },
     {
       "src": "/api/cron/reminders/?",
       "dest": "/api/reminders"

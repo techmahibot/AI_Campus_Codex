@@ -15,16 +15,20 @@ export async function generateReminders(io?: Server) {
     ...exams.map(e => ({ userId: e.userId, title: 'Exam coming up', body: `${e.title} starts within 24 hours.`, kind: 'exam', scheduledFor: e.startsAt, dedupeKey: `exam:${e.id}` })),
     ...sessions.map(s => ({ userId: s.plan.userId, title: 'Study session coming up', body: `${s.title} starts within 24 hours.`, kind: 'study', scheduledFor: s.startsAt, dedupeKey: `study:${s.id}` })),
   ];
+  let createdCount = 0, skippedCount = 0;
   for (const reminder of data) {
     try {
       const created = await db.notification.create({ data: reminder });
+      createdCount++;
       io?.to(`user:${created.userId}`).emit('notification', { id: created.id, title: created.title, body: created.body, kind: created.kind, scheduledFor: created.scheduledFor, readAt: created.readAt });
       await sendWebPush(created.userId, { id: created.id, title: created.title, body: created.body, kind: created.kind });
     } catch (error) {
       const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
       if (code !== 'P2002') throw error;
+      skippedCount++;
     }
   }
+  return { created: createdCount, skipped: skippedCount };
 }
 
 export function startReminderJob(io?: Server) {

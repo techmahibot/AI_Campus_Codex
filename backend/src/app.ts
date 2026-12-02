@@ -5,6 +5,7 @@ import { env } from './config/env.ts';
 import { errorHandler } from './middleware/errors.ts';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { n8nReminders } from './jobs/n8n-reminders.ts';
 export const app = express();
 app.disable('x-powered-by');
 app.use((_req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store'); next(); });
@@ -13,6 +14,7 @@ app.get('/api/health', async (_req, res) => {
   try { await db.$queryRaw`SELECT 1`; res.json({ status: 'ok', database: 'connected', ai: env.AI_PROVIDER }); }
   catch { res.status(503).json({ status: 'unavailable', database: 'disconnected', ai: env.AI_PROVIDER }); }
 });
+app.all('/api/automations/n8n/reminders', (req, res) => { void n8nReminders(req, res); });
 app.use('/api/v1', routes);
 const frontendDist = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
 if (env.NODE_ENV === 'production' && existsSync(frontendDist)) {

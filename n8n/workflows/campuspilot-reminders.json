@@ -1,0 +1,212 @@
+{
+  "id": "campusPilotReminders",
+  "name": "CampusPilot AI - deadline reminders",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e03b737d-aa16-44c0-92ac-a177a9a6c8f4",
+      "name": "Run demo manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "68dbf671-c33a-487c-9179-775111824de5",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -560,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://ai-campus-codex.vercel.app/api/health",
+        "options": {
+          "timeout": 55000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "32ef5c18-4c70-4d66-bac0-b3971aa0959a",
+      "name": "Check CampusPilot health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -280,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ai-campus-codex.vercel.app/api/automations/n8n/reminders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 55000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "d8373206-88e5-46a9-b711-6d23ec9b8288",
+      "name": "Generate deadline reminders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -20,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "campuspilot-reminder-auth",
+          "name": "CampusPilot reminders (private)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "098bbb3e-5cba-49ec-a997-15d8fcc5b23f",
+              "name": "ok",
+              "value": "={{ $json.ok }}",
+              "type": "boolean"
+            },
+            {
+              "id": "be6a6b3c-66dd-4583-83e2-f66e2b9258d3",
+              "name": "created",
+              "value": "={{ $json.created }}",
+              "type": "number"
+            },
+            {
+              "id": "80085cca-2775-4c0b-bd13-d41efca2e2c8",
+              "name": "skipped",
+              "value": "={{ $json.skipped }}",
+              "type": "number"
+            },
+            {
+              "id": "61544a1a-4756-4caf-a959-bded08009966",
+              "name": "executedAt",
+              "value": "={{ $json.executedAt }}",
+              "type": "string"
+            },
+            {
+              "id": "35a726f5-7ae0-40a4-8530-d1b8dad82bf5",
+              "name": "source",
+              "value": "={{ $json.source }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "63fe011d-09b3-4819-84cc-79cbfb3334e4",
+      "name": "Execution summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## CampusPilot AI \u00b7 required n8n automation\nSchedule or Manual \u2192 Health check \u2192 Authenticated reminder generation \u2192 Execution summary.\n\nConfigure the Header Auth credential: Name `Authorization`, Value `Bearer <N8N_REMINDER_SECRET>`. Never place the secret in this JSON.\n\nGenerates account-scoped inbox reminders for assignments, exams and confirmed study sessions due in 24 hours. Backend deduplication makes retries safe. No email is sent.\n\nPublish/activate for hourly scheduling. Local n8n must stay running; Vercel daily cron remains a fallback. See docs/n8n-workflow.md.",
+        "height": 300,
+        "width": 950
+      },
+      "id": "8177f7ac-7b5b-41cc-98e8-f8da217480d3",
+      "name": "Read before running",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -400
+      ]
+    }
+  ],
+  "connections": {
+    "Run demo manually": {
+      "main": [
+        [
+          {
+            "node": "Check CampusPilot health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Check CampusPilot health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check CampusPilot health": {
+      "main": [
+        [
+          {
+            "node": "Generate deadline reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate deadline reminders": {
+      "main": [
+        [
+          {
+            "node": "Execution summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 300
+  },
+  "pinData": {},
+  "tags": []
+}
