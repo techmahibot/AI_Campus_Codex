@@ -435,3 +435,31 @@ test('n8n automation requires its own secret and POST; repeated runs deduplicate
   delete process.env.N8N_REMINDER_SECRET;
   assert.equal((await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${secret}` } })).status, 401);
 });
+
+
+test('Gemini advice excludes Calendar-derived assistant history from provider context', async () => {
+  const { env } = await import('../src/config/env.ts');
+  const savedProvider = env.AI_PROVIDER, savedKey = env.GEMINI_API_KEY;
+  const originalFetch = globalThis.fetch;
+  const userId = (await request('/auth/me')).data.id;
+  const privateTitle = 'PRIVATE_IMPORTED_CALENDAR_TITLE_NOT_FOR_GEMINI';
+  await database.chatMessage.create({ data: { userId, role: 'assistant', mode: 'rules', content: `Saved calendar conflict: ${privateTitle}` } });
+  let providerBody = '';
+  try {
+    env.AI_PROVIDER = 'gemini'; env.GEMINI_API_KEY = 'isolated-provider-test-key';
+    globalThis.fetch = async (input, init) => {
+      if (String(input).startsWith('https://generativelanguage.googleapis.com/')) {
+        providerBody = String(init?.body ?? '');
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Use short focused study intervals.' }] } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return originalFetch(input, init);
+    };
+    const response = await request('/chat', 'POST', { message: 'Give me one concise study tip.' });
+    assert.equal(response.status, 200); assert.equal(response.data.mode, 'gemini');
+    assert.ok(providerBody.includes('Give me one concise study tip.'));
+    assert.equal(providerBody.includes(privateTitle), false);
+    assert.equal(providerBody.includes('isolated-provider-test-key'), false);
+  } finally {
+    globalThis.fetch = originalFetch; env.AI_PROVIDER = savedProvider; env.GEMINI_API_KEY = savedKey;
+  }
+});
